@@ -45,6 +45,23 @@ sunLight.shadow.bias = -0.0004;
 scene.add(sunLight);
 scene.add(new THREE.AmbientLight(0xffffff, 0.07));
 
+// Soft studio reflections so metal/glass look real, not flat.
+(function addReflections() {
+  try {
+    const c = document.createElement("canvas");
+    c.width = 64; c.height = 32;
+    const x = c.getContext("2d");
+    const g = x.createLinearGradient(0, 0, 0, 32);
+    g.addColorStop(0, "#ffffff"); g.addColorStop(0.5, "#bcd6ea"); g.addColorStop(1, "#5d6b52");
+    x.fillStyle = g; x.fillRect(0, 0, 64, 32);
+    x.fillStyle = "#fff6dd"; x.beginPath(); x.arc(46, 8, 6, 0, Math.PI * 2); x.fill();
+    const tex = new THREE.CanvasTexture(c);
+    tex.mapping = THREE.EquirectangularReflectionMapping;
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromEquirectangular(tex).texture;
+  } catch (e) { /* reflections are a bonus, never block the studio */ }
+})();
+
 const itemsGroup = new THREE.Group();
 scene.add(itemsGroup);
 let envGroup = new THREE.Group();
@@ -518,18 +535,31 @@ function addDetails(g, kind, c) {
   if (kind === "house") {
     sphere(g, 0.42, "#3d9b4f", -1.45, 0.35, 0.9); sphere(g, 0.34, "#2f8a43", 1.5, 0.3, 0.85);
     for (let i = 0; i < 4; i++) cyl(g, 0.3, 0.3, 0.07, "#d8cfc0", 0, 0.04, 1.6 + i * 0.62);
-    box(g, 0.62, 0.08, 0.1, "#ffffff", -0.7, 1.3, 1.03); box(g, 0.62, 0.08, 0.1, "#ffffff", 0.7, 1.3, 1.03);
-    sphere(g, 0.06, "#f4c542", 0.18, 0.55, 1.08);
+    box(g, 0.62, 0.08, 0.1, "#f3ede0", -0.7, 1.3, 1.03); box(g, 0.62, 0.08, 0.1, "#f3ede0", 0.7, 1.3, 1.03);
+    box(g, 0.06, 0.52, 0.1, "#f3ede0", -0.7, 1, 1.04); box(g, 0.06, 0.52, 0.1, "#f3ede0", 0.7, 1, 1.04);
+    box(g, 0.52, 0.06, 0.1, "#f3ede0", -0.7, 1, 1.04); box(g, 0.52, 0.06, 0.1, "#f3ede0", 0.7, 1, 1.04);
+    sphere(g, 0.06, "#c9a44a", 0.18, 0.55, 1.08, { material: { metalness: 0.8, roughness: 0.3 } });
+    cyl(g, 0.05, 0.05, 2.9, "#6b7280", 0, 2.78, 0, { rotation: [0, 0, Math.PI / 2], material: { metalness: 0.6, roughness: 0.45 } });
+    box(g, 0.7, 0.1, 0.35, "#8a7a68", 0, 0.05, 1.2, { material: { texture: "stone" } });
   } else if (kind === "castle") {
     for (let x = -1.35; x <= 1.35; x += 0.54) {
       box(g, 0.34, 0.34, 0.22, c, x, 1.97, 1.12, { main: true });
       box(g, 0.34, 0.34, 0.22, c, x, 1.97, -1.12, { main: true });
     }
     for (const x of [-1.5, 1.5]) box(g, 0.24, 0.42, 0.08, "#ffe9a3", x, 2.1, 1.68, glow);
+    for (const x of [-1.5, 1.5]) box(g, 0.1, 0.5, 0.08, "#2b2f36", x, 1.5, 1.68);
+    cyl(g, 0.46, 0.46, 0.12, "#3a3128", 0, 1.28, 1.24, { rotation: [Math.PI / 2, 0, 0], material: { texture: "wood" } });
+    for (const x of [-0.75, 0.75]) {
+      cyl(g, 0.035, 0.05, 0.4, "#4a3a28", x, 1.35, 1.32);
+      sphere(g, 0.11, "#ffb347", x, 1.62, 1.34, { material: { emissive: "#ff9a3c", emissiveIntensity: 1.6 } });
+    }
     box(g, 0.34, 0.8, 0.05, "#5b4a7a", -0.85, 1.25, 1.24);
     box(g, 0.34, 0.8, 0.05, "#e63946", 0.85, 1.25, 1.24);
   } else if (kind === "car") {
-    box(g, 2.62, 0.14, 1.27, "#ffffff", 0, 0.42, 0);
+    box(g, 2.62, 0.1, 1.27, "#d8dde3", 0, 0.42, 0, { material: { metalness: 0.7, roughness: 0.35 } });
+    box(g, 0.5, 0.07, 0.06, "#22262d", -0.35, 0.82, 0.65);
+    box(g, 0.5, 0.07, 0.06, "#22262d", -0.35, 0.82, -0.65);
+    box(g, 1.5, 0.08, 1.16, "#1f2733", -0.1, 0.84, 0, { material: { roughness: 0.15, metalness: 0.4 } });
     for (const [x, z] of [[-0.85, 0.78], [0.85, 0.78], [-0.85, -0.78], [0.85, -0.78]])
       cyl(g, 0.15, 0.15, 0.06, "#d7dee8", x, 0.34, z, { rotation: [Math.PI / 2, 0, 0], material: { metalness: 0.7, roughness: 0.3 } });
     box(g, 0.08, 0.18, 0.5, "#333a45", -1.32, 0.62, 0);
@@ -540,7 +570,8 @@ function addDetails(g, kind, c) {
     part(g, new THREE.TorusGeometry(0.62, 0.07, 10, 28), "#e63946", 0, 1.15, 0, { rotation: [Math.PI / 2, 0, 0] });
     part(g, new THREE.TorusGeometry(0.32, 0.06, 10, 24), "#d7dee8", 0, 2.3, 0.52, { material: { metalness: 0.7, roughness: 0.3 } });
   } else if (kind === "building") {
-    box(g, 0.7, 1, 0.1, "#333a45", 0, 0.5, 0.88);
+    box(g, 0.7, 1, 0.1, "#2b3542", 0, 0.5, 0.88, { material: { roughness: 0.2, metalness: 0.4 } });
+    box(g, 1.1, 0.12, 0.5, "#6b7280", 0, 1.08, 0.95, { material: { metalness: 0.6, roughness: 0.4 } });
     cyl(g, 0.035, 0.035, 1, "#888", 0.5, 3.6, 0);
     sphere(g, 0.09, "#e63946", 0.5, 4.12, 0, { material: { emissive: "#e63946", emissiveIntensity: 1 } });
   } else if (kind === "robot") {
@@ -599,6 +630,18 @@ function removeItem(item) {
 function updateCount() {
   const el = $("object-count");
   if (el) el.textContent = items.length + (items.length === 1 ? " object" : " objects");
+  const list = $("object-list");
+  if (list) {
+    list.innerHTML = "";
+    items.forEach(item => {
+      const b = document.createElement("button");
+      b.textContent = NAMES[item.userData.kind] || "Object";
+      if (item === selected) b.classList.add("active");
+      b.onclick = () => select(item);
+      list.appendChild(b);
+    });
+    if (!items.length) list.innerHTML = "<p class=\"muted\">No objects yet — create a design above.</p>";
+  }
 }
 
 // ---------- Environments: gradient sky, ground, nature, stars ----------
@@ -655,8 +698,11 @@ function buildEnvironment(name) {
       uniforms: { top: { value: new THREE.Color(v.top) }, bottom: { value: new THREE.Color(v.bottom) } },
       vertexShader: "varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }",
       fragmentShader: "uniform vec3 top; uniform vec3 bottom; varying vec3 vP;" +
-        "void main(){ float h = clamp(normalize(vP).y * 1.6 + 0.25, 0.0, 1.0);" +
-        "gl_FragColor = vec4(mix(bottom, top, pow(h, 0.75)), 1.0); }",
+        "void main(){ float y = normalize(vP).y;" +
+        "float h = clamp(y * 1.7 + 0.22, 0.0, 1.0);" +
+        "vec3 col = mix(bottom, top, pow(h, 0.72));" +
+        "col += bottom * 0.35 * pow(clamp(1.0 - abs(y), 0.0, 1.0), 6.0);" +
+        "gl_FragColor = vec4(col, 1.0); }",
     }));
   envGroup.add(sky);
 
@@ -683,6 +729,30 @@ function buildEnvironment(name) {
   inner.position.y = 0.015;
   inner.receiveShadow = true;
   envGroup.add(inner);
+  // Distant hills for depth (muted by fog)
+  if (v.nature !== "crystal") {
+    const hillMat = materialFor(name === "night" ? "#1d3328" : v.nature === "desert" ? "#c9a86a" : "#4d7a52",
+                                { roughness: 1, flat: true, texture: "grass" });
+    const hillRand = seeded(4242);
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * Math.PI * 2 + hillRand() * 0.4;
+      const hill = new THREE.Mesh(new THREE.ConeGeometry(9 + hillRand() * 7, 4.5 + hillRand() * 4, 7), hillMat);
+      hill.position.set(Math.cos(a) * 34, 1.6, Math.sin(a) * 34);
+      hill.rotation.y = hillRand() * 3;
+      envGroup.add(hill);
+    }
+  }
+  // Stone path leading into the scene
+  if (v.nature === "grass" || v.nature === "snow") {
+    const pathMat = materialFor("#b8b0a2", { roughness: 1, texture: "stone", repeat: 1 });
+    for (let i = 0; i < 7; i++) {
+      const stone = new THREE.Mesh(new THREE.CylinderGeometry(0.55 - i * 0.03, 0.6 - i * 0.03, 0.07, 9), pathMat);
+      stone.position.set(Math.sin(i * 0.7) * 0.35, 0.035, 3.4 + i * 0.95);
+      stone.receiveShadow = true;
+      envGroup.add(stone);
+    }
+  }
+
   const rand = seeded(1234567);
   const dummy = new THREE.Object3D();
 
@@ -793,11 +863,14 @@ function buildFromPrompt(prompt) {
   buildEnvironment(currentEnv);
   plan.items.forEach((data, i) => createItem(data, i));
   currentTitle = plan.title;
+  const titleEl = $("scene-title");
+  if (titleEl) titleEl.textContent = plan.title;
   $("status").textContent = "✨ Created: " + plan.title + ". Tap any object to edit it.";
 }
 
 function select(item) {
   selected = item;
+  updateCount();
   if (selectionBox) { scene.remove(selectionBox); selectionBox = null; }
   if (!item) {
     $("editor").classList.add("hidden");
@@ -1015,6 +1088,7 @@ window.addEventListener("resize", resize);
 document.addEventListener("fullscreenchange", () => setTimeout(resize, 60));
 
 const clock = new THREE.Clock();
+let fpsFrames = 0, fpsTime = 0, qualityChecked = false;
 function easeOutBack(t) {
   const c = 1.70158;
   return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2);
@@ -1042,6 +1116,18 @@ function animate() {
   if (selectionBox && selected) selectionBox.update();
   controls.update();
   renderer.render(scene, camera);
+  if (!qualityChecked && dt > 0) {
+    fpsFrames++; fpsTime += dt;
+    if (fpsTime >= 3) {
+      qualityChecked = true;
+      if (fpsFrames / fpsTime < 28) {
+        renderer.setPixelRatio(1);
+        sunLight.shadow.mapSize.set(1024, 1024);
+        if (sunLight.shadow.map) { sunLight.shadow.map.dispose(); sunLight.shadow.map = null; }
+        resize();
+      }
+    }
+  }
 }
 
 buildFromPrompt($("prompt").value);

@@ -48,9 +48,25 @@ const ENVIRONMENTS = {
   desert: { sky: "#f0d9a8", ground: "#d9bc7e", sun: "#ffd166", stars: false },
 };
 
-function pickColor(text, kind) {
-  for (const [name, hex] of Object.entries(COLORS)) {
-    if (new RegExp("\\b" + name + "\\b").test(text)) return hex;
+function pickColor(text, kind, isMain) {
+  // A colour word right before the object ("red castle", "blue cars")
+  // colours that object; a lone colour colours the main subject only,
+  // so "red castle with trees" keeps the trees green.
+  const words = text.split(/[^a-z]+/).filter(Boolean);
+  const kindWords = KEYWORDS.filter(([, k]) => k === kind).map(([w]) => w);
+  for (let i = 0; i < words.length; i++) {
+    if (kindWords.some(w => words[i] === w || words[i] === w + "s")) {
+      for (let j = Math.max(0, i - 3); j < i; j++) {
+        if (COLORS[words[j]]) return COLORS[words[j]];
+      }
+    }
+  }
+  if (isMain) {
+    // Lone colour before the main subject ("a red castle...") colours it.
+    const firstKindAt = words.findIndex(w =>
+      KEYWORDS.some(([kw]) => w === kw || w === kw + "s"));
+    const upto = firstKindAt === -1 ? words.length : firstKindAt;
+    for (let j = 0; j < upto; j++) if (COLORS[words[j]]) return COLORS[words[j]];
   }
   return DEFAULT_COLORS[kind] || "#6b5a8a";
 }
@@ -120,23 +136,32 @@ function planScene(prompt) {
     kinds.slice(0, 4).forEach((kind, kindIndex) => {
       const count = countFor(text, kind);
       for (let i = 0; i < count; i++) {
-        const spread = count === 1 ? 0 : (i - (count - 1) / 2) * 2.6;
+        let position, scale;
+        if (kindIndex === 0 && count === 1) {
+          position = [0, 0, -0.4];           // main subject, centre stage
+          scale = baseScale * 1.18;
+        } else if (count > 1) {
+          const a = Math.PI * (0.15 + 0.7 * (count === 1 ? 0.5 : i / (count - 1)));
+          const r = 3.4 + kindIndex * 1.1 + (i % 2) * 0.9;
+          position = [Math.cos(a) * r * (kindIndex % 2 ? -1 : 1) * 0.95, 0,
+                      -Math.sin(a) * r * 0.55 + (i % 2) * 0.8];
+          scale = baseScale * (0.8 + (i % 3) * 0.16);
+        } else {
+          const side = kindIndex % 2 ? 1 : -1;
+          position = [side * (2.9 + kindIndex * 0.7), 0, -1.2 + kindIndex * 0.55];
+          scale = baseScale * 0.92;
+        }
         items.push({
           kind,
-          color: pickColor(text, kind),
-          position: [
-            kinds.length === 1 ? spread : (kindIndex - (kinds.length - 1) / 2) * 4.2 + (count > 1 ? spread * 0.55 : 0),
-            0,
-            count > 1 ? ((i % 2) * 2.2 - 1.1) : (kindIndex % 2) * 1.4,
-          ],
-          scale: baseScale * (count > 1 ? 0.8 + (i % 3) * 0.16 : 1),
+          color: pickColor(text, kind, kindIndex === 0),
+          position,
+          scale,
           rotationY: count > 1 ? (i % 5) * 0.35 : 0.35,
           variant: i % 4,
         });
       }
     });
   }
-
   const title = raw
     ? raw.charAt(0).toUpperCase() + raw.slice(1, 80)
     : "My imagination";
