@@ -1,6 +1,5 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
 
 const { planScene, ENVIRONMENTS } = window.Imagine3DGenerator;
 const $ = id => document.getElementById(id);
@@ -8,7 +7,7 @@ const $ = id => document.getElementById(id);
 // ---------- Scene ----------
 const stage = $("stage");
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.shadowMap.enabled = true;
 stage.appendChild(renderer.domElement);
 
@@ -27,11 +26,11 @@ scene.add(hemi);
 const sunLight = new THREE.DirectionalLight(0xffffff, 1.6);
 sunLight.position.set(8, 14, 6);
 sunLight.castShadow = true;
-sunLight.shadow.mapSize.set(2048, 2048);
+sunLight.shadow.mapSize.set(1024, 1024);
 scene.add(sunLight);
 
 const ground = new THREE.Mesh(
-  new THREE.CircleGeometry(16, 48),
+  new THREE.CircleGeometry(16, 36),
   new THREE.MeshStandardMaterial({ color: "#7ec850", roughness: 1 })
 );
 ground.rotation.x = -Math.PI / 2;
@@ -39,7 +38,7 @@ ground.receiveShadow = true;
 scene.add(ground);
 
 const sunBall = new THREE.Mesh(
-  new THREE.SphereGeometry(1.1, 24, 24),
+  new THREE.SphereGeometry(1.1, 18, 14),
   new THREE.MeshBasicMaterial({ color: "#fff3b0" })
 );
 sunBall.position.set(-11, 9, -14);
@@ -49,7 +48,7 @@ let stars = null;
 function makeStars() {
   const geo = new THREE.BufferGeometry();
   const pos = [];
-  for (let i = 0; i < 700; i++) {
+  for (let i = 0; i < 400; i++) {
     const a = Math.random() * Math.PI * 2, e = Math.random() * Math.PI * 0.48, r = 60;
     pos.push(Math.cos(a) * Math.cos(e) * r, Math.sin(e) * r + 2, Math.sin(a) * Math.cos(e) * r);
   }
@@ -76,6 +75,7 @@ function setEnvironment(name) {
 const design = new THREE.Group();
 scene.add(design);
 let selected = null;
+const spinners = [];
 let selectionBox = null;
 
 function mat(color, opts = {}) {
@@ -93,9 +93,9 @@ function part(group, geo, color, x, y, z, opts = {}) {
   return mesh;
 }
 const box = (g, w, h, d, c, x, y, z, o) => part(g, new THREE.BoxGeometry(w, h, d), c, x, y, z, o);
-const sphere = (g, r, c, x, y, z, o) => part(g, new THREE.SphereGeometry(r, 24, 18), c, x, y, z, o);
-const cyl = (g, rt, rb, h, c, x, y, z, o) => part(g, new THREE.CylinderGeometry(rt, rb, h, 20), c, x, y, z, o);
-const cone = (g, r, h, c, x, y, z, o) => part(g, new THREE.ConeGeometry(r, h, o?.segments || 24), c, x, y, z, o);
+const sphere = (g, r, c, x, y, z, o) => part(g, new THREE.SphereGeometry(r, 18, 12), c, x, y, z, o);
+const cyl = (g, rt, rb, h, c, x, y, z, o) => part(g, new THREE.CylinderGeometry(rt, rb, h, 16), c, x, y, z, o);
+const cone = (g, r, h, c, x, y, z, o) => part(g, new THREE.ConeGeometry(r, h, o?.segments || 18), c, x, y, z, o);
 
 const BUILDERS = {
   house(g, c) {
@@ -287,7 +287,7 @@ const BUILDERS = {
     if (v === 0) sphere(g, 0.85, c, 0, 1.15, 0, { main: true });
     else if (v === 1) box(g, 1.25, 1.25, 1.25, c, 0, 1.05, 0, { main: true, rotation: [0.4, 0.6, 0.2] });
     else if (v === 2) cone(g, 0.85, 2, c, 0, 1.25, 0, { main: true });
-    else part(g, new THREE.TorusGeometry(0.75, 0.3, 16, 36), c, 0, 1.25, 0, { main: true, rotation: [0.5, 0.4, 0] });
+    else part(g, new THREE.TorusGeometry(0.75, 0.3, 12, 24), c, 0, 1.25, 0, { main: true, rotation: [0.5, 0.4, 0] });
     cyl(g, 0.5, 0.65, 0.35, "#5b6b7d", 0, 0.18, 0);
   },
   cube(g, c) { box(g, 1.3, 1.3, 1.3, c, 0, 0.65, 0, { main: true }); },
@@ -313,12 +313,14 @@ function createItem(item) {
   group.rotation.y = item.rotationY || 0;
   group.userData = { ...item, isDesignItem: true };
   group.traverse(o => { o.userData.root = group; });
+  if (group.userData.spin) spinners.push(group.userData.spin);
   design.add(group);
   return group;
 }
 
 function clearDesign() {
   select(null);
+  spinners.length = 0;
   while (design.children.length) design.remove(design.children[0]);
 }
 
@@ -474,8 +476,10 @@ $("save-png").onclick = () => {
     $("status").textContent = "📷 Picture downloaded.";
   });
 };
-$("save-glb").onclick = () => {
+$("save-glb").onclick = async () => {
   select(null);
+  $("status").textContent = "Preparing your 3D file…";
+  const { GLTFExporter } = await import("three/addons/exporters/GLTFExporter.js");
   new GLTFExporter().parse(design,
     result => {
       download(new Blob([result], { type: "model/gltf-binary" }), fileBase() + ".glb");
@@ -528,7 +532,7 @@ const clock = new THREE.Clock();
 function animate() {
   requestAnimationFrame(animate);
   const t = clock.getElapsedTime();
-  design.traverse(o => { if (o.userData.spin) o.userData.spin.rotation.z = t * 0.7; });
+  for (const s of spinners) s.rotation.z = t * 0.7;
   controls.update();
   renderer.render(scene, camera);
 }
