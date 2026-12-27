@@ -33,7 +33,7 @@ controls.maxPolarAngle = Math.PI * 0.495;
 controls.autoRotate = true;
 controls.autoRotateSpeed = 0.7;
 
-const hemi = new THREE.HemisphereLight(0xcfe8ff, 0x5a7a4a, 0.75);
+const hemi = new THREE.HemisphereLight(0xcfe8ff, 0x4a6a3e, 0.5);
 scene.add(hemi);
 const sunLight = new THREE.DirectionalLight(0xffffff, 1.15);
 sunLight.castShadow = true;
@@ -60,7 +60,7 @@ let spinners = [];
 let flames = [];
 let introStart = performance.now();
 let introFrom = camera.position.clone();
-const introTo = new THREE.Vector3(8.4, 4.7, 10.2);
+const introTo = new THREE.Vector3(7.2, 3.9, 8.8);
 let introDone = false;
 
 // ---------- Materials & geometry (cached: fast creation, low memory) ----------
@@ -75,21 +75,21 @@ function makeTexture(name) {
   const gray = (lo, hi) => { const v = Math.round(lo + rand() * (hi - lo)); return "rgb(" + v + "," + v + "," + v + ")"; };
   x.fillStyle = "#d9d9d9"; x.fillRect(0, 0, 256, 256);
   if (name === "brick") {
-    x.fillStyle = "#b9b3aa"; x.fillRect(0, 0, 256, 256);
+    x.fillStyle = "#8f887e"; x.fillRect(0, 0, 256, 256);
     const bh = 21, bw = 62;
     for (let row = 0; row * bh < 256; row++) {
       const off = row % 2 ? -bw / 2 : 0;
       for (let col = -1; col * bw < 256; col++) {
-        x.fillStyle = gray(185, 235);
+        x.fillStyle = gray(150, 225);
         x.fillRect(off + col * bw + 2, row * bh + 2, bw - 4, bh - 4);
         x.fillStyle = "rgba(0,0,0,0.12)";
         x.fillRect(off + col * bw + 2, row * bh + bh - 6, bw - 4, 3);
       }
     }
   } else if (name === "stone") {
-    x.fillStyle = "#a8a49c"; x.fillRect(0, 0, 256, 256);
+    x.fillStyle = "#7e7a72"; x.fillRect(0, 0, 256, 256);
     for (let i = 0; i < 90; i++) {
-      x.fillStyle = gray(165, 230);
+      x.fillStyle = gray(130, 220);
       const w = 28 + rand() * 55, h = 18 + rand() * 34;
       x.beginPath();
       x.ellipse(rand() * 256, rand() * 256, w / 2, h / 2, rand() * 0.6, 0, Math.PI * 2);
@@ -188,7 +188,7 @@ const materialCache = new Map();
 function materialFor(color, o) {
   o = o || {};
   const texName = textureFor(color, o);
-  const repeat = o.repeat || (texName === "grass" ? 26 : texName === "sand" || texName === "snow" ? 18 : 2);
+  const repeat = o.repeat || (texName === "grass" ? 30 : texName === "sand" || texName === "snow" ? 18 : 3);
   const key = [color, o.emissive || "", o.emissiveIntensity || 0,
                o.roughness != null ? o.roughness : 0.82,
                o.metalness || 0, o.flat ? 1 : 0, o.opacity != null ? o.opacity : 1,
@@ -204,7 +204,7 @@ function materialFor(color, o) {
       color,
       map,
       bumpMap: map,
-      bumpScale: texName ? 0.035 : 0,
+      bumpScale: texName ? 0.09 : 0,
       roughness: o.roughness != null ? o.roughness : 0.82,
       metalness: o.metalness || 0.02,
       flatShading: !!o.flat,
@@ -308,7 +308,7 @@ const BUILDERS = {
     box(g, 3, 1.8, 2.4, c, 0, 0.9, 0, { main: true });
     for (const [x, z] of [[-1.5, -1.2], [1.5, -1.2], [-1.5, 1.2], [1.5, 1.2]]) {
       cyl(g, 0.45, 0.5, 2.8, c, x, 1.4, z);
-      cone(g, 0.65, 0.9, "#46536b", x, 3.25, z);
+      cone(g, 0.65, 0.9, "#3d475c", x, 3.25, z);
     }
     box(g, 0.9, 1.3, 0.1, "#4a3220", 0, 0.65, 1.22);
     box(g, 0.08, 1, 0.08, "#dddddd", 0, 3.1, 0);
@@ -346,11 +346,16 @@ const BUILDERS = {
     sphere(g, 0.22, "#f4c542", 0, 1.55, 0.42, { material: { emissive: "#f4c542", emissiveIntensity: 0.7 } });
   },
   tree(g, c) {
-    cyl(g, 0.18, 0.28, 1.1, "#7a4a21", 0, 0.55, 0);
-    cone(g, 0.95, 1.7, c, 0, 1.75, 0, { main: true });
-    cone(g, 0.7, 1.3, c, 0, 2.55, 0, { main: true });
-    sphere(g, 0.12, "#e63946", 0.45, 1.7, 0.55);
-    sphere(g, 0.12, "#e63946", -0.5, 2.1, 0.4);
+    cyl(g, 0.14, 0.3, 1.5, "#5d4230", 0, 0.75, 0);
+    cyl(g, 0.07, 0.12, 0.9, "#5d4230", 0.35, 1.65, 0.1, { rotation: [0, 0, -0.6] });
+    cyl(g, 0.06, 0.11, 0.85, "#5d4230", -0.32, 1.7, -0.08, { rotation: [0.2, 0, 0.65] });
+    sphere(g, 1.05, c, 0, 2.45, 0, { main: true });
+    sphere(g, 0.78, c, 0.75, 2.05, 0.3, { main: true });
+    sphere(g, 0.72, c, -0.72, 2.15, -0.25, { main: true });
+    sphere(g, 0.62, c, 0.1, 3.05, -0.35, { main: true });
+    sphere(g, 0.09, "#8a3a32", 0.55, 2.2, 0.85);
+    sphere(g, 0.09, "#8a3a32", -0.6, 2.6, 0.65);
+    sphere(g, 0.09, "#8a3a32", 0.15, 1.9, 0.95);
   },
   mountain(g, c) {
     cone(g, 2.2, 3.4, c, 0, 1.7, 0, { main: true, segments: 7 });
@@ -443,7 +448,7 @@ const BUILDERS = {
   },
   tower(g, c) {
     cyl(g, 0.75, 1, 3.8, c, 0, 1.9, 0, { main: true });
-    cone(g, 1.05, 1.1, "#46536b", 0, 4.35, 0);
+    cone(g, 1.05, 1.1, "#3d475c", 0, 4.35, 0);
     box(g, 0.45, 0.7, 0.08, "#ffe9a3", 0, 2.9, 0.82, { material: { emissive: "#ffca55", emissiveIntensity: 0.8 } });
     box(g, 0.6, 1.1, 0.08, "#4a3220", 0, 0.55, 0.97);
   },
@@ -529,9 +534,8 @@ function addDetails(g, kind, c) {
       cyl(g, 0.15, 0.15, 0.06, "#d7dee8", x, 0.34, z, { rotation: [Math.PI / 2, 0, 0], material: { metalness: 0.7, roughness: 0.3 } });
     box(g, 0.08, 0.18, 0.5, "#333a45", -1.32, 0.62, 0);
   } else if (kind === "tree") {
-    sphere(g, 0.55, c, 0.55, 1.45, 0.25, { main: true });
-    sphere(g, 0.48, c, -0.55, 1.6, -0.2, { main: true });
-    sphere(g, 0.11, "#f4c542", -0.3, 2.4, 0.55); sphere(g, 0.11, "#e63946", 0.2, 1.35, 0.75);
+    sphere(g, 0.5, c, -0.35, 2.9, 0.45, { main: true });
+    sphere(g, 0.45, c, 0.65, 2.7, -0.4, { main: true });
   } else if (kind === "rocket") {
     part(g, new THREE.TorusGeometry(0.62, 0.07, 10, 28), "#e63946", 0, 1.15, 0, { rotation: [Math.PI / 2, 0, 0] });
     part(g, new THREE.TorusGeometry(0.32, 0.06, 10, 24), "#d7dee8", 0, 2.3, 0.52, { material: { metalness: 0.7, roughness: 0.3 } });
@@ -599,7 +603,7 @@ function updateCount() {
 
 // ---------- Environments: gradient sky, ground, nature, stars ----------
 const ENV_VISUALS = {
-  day:    { top: "#4a90c4", bottom: "#dceef7", ground: "#6d9a52", inner: "#7cab5e",
+  day:    { top: "#4a90c4", bottom: "#dceef7", ground: "#5d8a46", inner: "#6b9a52",
             sun: "#fff3b0", sunPos: [14, 16, -10], sunI: 1.2, hemiI: 0.8, stars: false, clouds: true, nature: "grass" },
   sunset: { top: "#4a3f8f", bottom: "#ffb37e", ground: "#5d8552", inner: "#6b945f",
             sun: "#ff8c42", sunPos: [-16, 5, -12], sunI: 1.05, hemiI: 0.55, stars: false, clouds: true, nature: "grass" },
