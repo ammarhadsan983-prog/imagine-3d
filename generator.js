@@ -139,7 +139,7 @@ function planScene(prompt) {
         let position, scale;
         if (kindIndex === 0 && count === 1) {
           position = [0, 0, -0.4];           // main subject, centre stage
-          scale = baseScale * 1.18;
+          scale = baseScale * 1.35;
         } else if (count > 1) {
           const a = Math.PI * (0.15 + 0.7 * (count === 1 ? 0.5 : i / (count - 1)));
           const r = 3.4 + kindIndex * 1.1 + (i % 2) * 0.9;

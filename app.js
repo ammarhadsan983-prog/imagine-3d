@@ -21,10 +21,10 @@ stage.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(44, 1, 0.1, 200);
-camera.position.set(14, 9, 16);
+camera.position.set(11, 7, 13);
 
 const controls = new THREE.OrbitControls(camera, renderer.domElement);
-controls.target.set(0, 1.15, 0);
+controls.target.set(0, 1.05, 0);
 controls.enableDamping = true;
 controls.dampingFactor = 0.06;
 controls.minDistance = 5;
@@ -77,7 +77,7 @@ let spinners = [];
 let flames = [];
 let introStart = performance.now();
 let introFrom = camera.position.clone();
-const introTo = new THREE.Vector3(7.2, 3.9, 8.8);
+const introTo = new THREE.Vector3(5.9, 3.15, 7.3);
 let introDone = false;
 
 // ---------- Materials & geometry (cached: fast creation, low memory) ----------
@@ -551,7 +551,7 @@ function addDetails(g, kind, c) {
     cyl(g, 0.46, 0.46, 0.12, "#3a3128", 0, 1.28, 1.24, { rotation: [Math.PI / 2, 0, 0], material: { texture: "wood" } });
     for (const x of [-0.75, 0.75]) {
       cyl(g, 0.035, 0.05, 0.4, "#4a3a28", x, 1.35, 1.32);
-      sphere(g, 0.11, "#ffb347", x, 1.62, 1.34, { material: { emissive: "#ff9a3c", emissiveIntensity: 1.6 } });
+      sphere(g, 0.15, "#ffb347", x, 1.64, 1.36, { material: { emissive: "#ff9a3c", emissiveIntensity: 2.2 } });
     }
     box(g, 0.34, 0.8, 0.05, "#5b4a7a", -0.85, 1.25, 1.24);
     box(g, 0.34, 0.8, 0.05, "#e63946", 0.85, 1.25, 1.24);
@@ -649,9 +649,9 @@ const ENV_VISUALS = {
   day:    { top: "#4a90c4", bottom: "#dceef7", ground: "#5d8a46", inner: "#6b9a52",
             sun: "#fff3b0", sunPos: [14, 16, -10], sunI: 1.2, hemiI: 0.8, stars: false, clouds: true, nature: "grass" },
   sunset: { top: "#4a3f8f", bottom: "#ffb37e", ground: "#5d8552", inner: "#6b945f",
-            sun: "#ff8c42", sunPos: [-16, 5, -12], sunI: 1.05, hemiI: 0.55, stars: false, clouds: true, nature: "grass" },
+            sun: "#ff8c42", sunPos: [-13, 6.5, -18], sunI: 1.05, hemiI: 0.55, stars: false, clouds: true, nature: "grass" },
   night:  { top: "#050a24", bottom: "#1d2b52", ground: "#274435", inner: "#30523f",
-            sun: "#f8fafc", sunPos: [12, 15, -12], sunI: 0.55, hemiI: 0.32, stars: true, clouds: false, nature: "grass" },
+            sun: "#f8fafc", sunPos: [11, 14, -18], sunI: 0.55, hemiI: 0.32, stars: true, clouds: false, nature: "grass" },
   space:  { top: "#010208", bottom: "#141b38", ground: "#343a4f", inner: "#414863",
             sun: "#dbeafe", sunPos: [14, 12, -10], sunI: 0.8, hemiI: 0.3, stars: true, clouds: false, nature: "crystal" },
   snow:   { top: "#8fc7ee", bottom: "#ffffff", ground: "#eef7ff", inner: "#ffffff",
@@ -709,7 +709,7 @@ function buildEnvironment(name) {
   // Sun / moon with glow
   const sunBall = new THREE.Mesh(new THREE.SphereGeometry(1.55, 24, 18),
     new THREE.MeshBasicMaterial({ color: v.sun, fog: false }));
-  sunBall.position.fromArray(v.sunPos).multiplyScalar(3.4);
+  sunBall.position.fromArray(v.sunPos).normalize().multiplyScalar(58);
   envGroup.add(sunBall);
   const glow = new THREE.Sprite(new THREE.SpriteMaterial({
     map: sunGlow, color: v.sun, transparent: true, depthWrite: false, fog: false }));
@@ -736,18 +736,18 @@ function buildEnvironment(name) {
     const hillRand = seeded(4242);
     for (let i = 0; i < 9; i++) {
       const a = (i / 9) * Math.PI * 2 + hillRand() * 0.4;
-      const hill = new THREE.Mesh(new THREE.ConeGeometry(9 + hillRand() * 7, 4.5 + hillRand() * 4, 7), hillMat);
-      hill.position.set(Math.cos(a) * 34, 1.6, Math.sin(a) * 34);
+      const hill = new THREE.Mesh(new THREE.ConeGeometry(10 + hillRand() * 8, 6 + hillRand() * 5, 7), hillMat);
+      hill.position.set(Math.cos(a) * 30, 2.1, Math.sin(a) * 30);
       hill.rotation.y = hillRand() * 3;
       envGroup.add(hill);
     }
   }
   // Stone path leading into the scene
   if (v.nature === "grass" || v.nature === "snow") {
-    const pathMat = materialFor("#b8b0a2", { roughness: 1, texture: "stone", repeat: 1 });
+    const pathMat = materialFor("#9a9184", { roughness: 1, texture: "stone", repeat: 1 });
     for (let i = 0; i < 7; i++) {
-      const stone = new THREE.Mesh(new THREE.CylinderGeometry(0.55 - i * 0.03, 0.6 - i * 0.03, 0.07, 9), pathMat);
-      stone.position.set(Math.sin(i * 0.7) * 0.35, 0.035, 3.4 + i * 0.95);
+      const stone = new THREE.Mesh(new THREE.CylinderGeometry(0.72 - i * 0.04, 0.78 - i * 0.04, 0.09, 9), pathMat);
+      stone.position.set(Math.sin(i * 0.7) * 0.35, 0.045, 2.3 + i * 0.95);
       stone.receiveShadow = true;
       envGroup.add(stone);
     }
@@ -810,18 +810,38 @@ function buildEnvironment(name) {
       });
     if (v.nature === "grass") {
       scatter(new THREE.SphereGeometry(0.11, 10, 8),
-        materialFor("#c98a9b", { roughness: 0.8 }), 70, d => {
+        materialFor("#b98a96", { roughness: 0.9 }), 34, d => {
           const [x, z] = ringPos(3.4, 13);
-          d.position.set(x, 0.3, z); d.rotation.set(0, 0, 0); d.scale.setScalar(0.8 + rand() * 0.9);
+          d.position.set(x, 0.24, z); d.rotation.set(0, 0, 0); d.scale.setScalar(0.55 + rand() * 0.6);
         });
     }
-    // Background pine ring for depth
-    scatter(new THREE.ConeGeometry(1.15, 3.6, 8),
-      materialFor(name === "night" ? "#173d2a" : v.nature === "snow" ? "#4d7263" : "#33582f",
-                  { flat: true, roughness: 1 }), 42, d => {
-        const [x, z] = ringPos(17, 27);
-        d.position.set(x, 1.8, z); d.rotation.set(0, rand() * 3, 0);
-        d.scale.setScalar(0.9 + rand() * 1.5);
+    // Background forest: rough foliage canopies on trunks, not cones
+    const canopyGeo = new THREE.IcosahedronGeometry(1.25, 1);
+    {
+      const pos = canopyGeo.attributes.position;
+      const vtx = new THREE.Vector3();
+      for (let i = 0; i < pos.count; i++) {
+        vtx.fromBufferAttribute(pos, i);
+        vtx.multiplyScalar(1 + Math.sin(vtx.x * 9.1 + vtx.y * 6.7 + vtx.z * 8.3) * 0.18);
+        pos.setXYZ(i, vtx.x, vtx.y * 1.15, vtx.z);
+      }
+      canopyGeo.computeVertexNormals();
+    }
+    const treeSpots = [];
+    scatter(canopyGeo,
+      materialFor(name === "night" ? "#22402e" : v.nature === "snow" ? "#4d7263" : "#3c6636",
+                  { roughness: 1, texture: "leaf" }), 44, d => {
+        const [x, z] = ringPos(14, 25);
+        treeSpots.push([x, z]);
+        const sc = 1 + rand() * 1.6;
+        d.position.set(x, 1.7 * sc, z); d.rotation.set(0, rand() * 3, 0);
+        d.scale.setScalar(sc);
+        d.userData = { sc };
+      });
+    scatter(new THREE.CylinderGeometry(0.13, 0.22, 1.8, 7),
+      materialFor("#5d4230", { roughness: 1, texture: "bark" }), treeSpots.length, (d, i) => {
+        d.position.set(treeSpots[i][0], 0.9, treeSpots[i][1]);
+        d.rotation.set(0, 0, 0); d.scale.setScalar(1.2);
       });
   } else if (v.nature === "desert") {
     scatter(new THREE.CylinderGeometry(0.16, 0.2, 1.5, 10),
