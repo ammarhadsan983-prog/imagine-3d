@@ -4,39 +4,53 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Imagine3D — Describe Your Imagination, Create & Edit a 3D Design (Free)</title>
-<meta name="description" content="Free 3D design tool in your browser. Type your imagination — a red castle at night, a rocket in space, a house with trees — and Imagine3D builds it in 3D. Then edit it: move, resize, recolour, add shapes and download your design. No account, no install.">
+<meta name="description" content="Free professional 3D design studio in your browser. Type your imagination — a red castle at night, a rocket in space, a house with trees — and Imagine3D builds it in real 3D with lighting and shadows. Then edit it: move, resize, recolour, add shapes and download your design. No account, no install.">
 <meta name="keywords" content="3d design online, create 3d from text, imagination 3d maker, free 3d editor, 3d scene builder">
 <meta property="og:title" content="Imagine3D — describe it, create it in 3D, edit it">
 <meta property="og:description" content="Type your imagination and watch it become an editable 3D design. Free, in your browser, no account.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://ammarhadsan983-prog.github.io/imagine-3d/">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧊</text></svg>">
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
-<header>
-  <h1>🧊 Imagine3D</h1>
-  <p>Describe your imagination. Create it in 3D. Then edit it your way — free, no account.</p>
-  <div class="prompt-row">
-    <input id="prompt" type="text" maxlength="140"
-      placeholder="e.g. a red castle at night with trees…"
-      value="a cosy house with trees at sunset">
-    <button id="create" class="primary">✨ Create my design</button>
-    <button id="surprise" title="Random idea">🎲 Surprise me</button>
+<nav>
+  <a class="brand" href="./">🧊 Imagine<span>3D</span></a>
+  <div class="nav-links">
+    <a href="https://ammarhadsan983-prog.github.io/quicktools/">🧰 QuickTools</a>
+    <a href="https://github.com/ammarhadsan983-prog/imagine-3d">⭐ GitHub</a>
   </div>
-  <div class="chips" id="examples"></div>
+</nav>
+
+<header>
+  <h1>Describe your imagination.<br><span class="grad">Create it in 3D.</span></h1>
+  <p>A free 3D studio in your browser — real lighting, soft shadows and detailed
+     models, built from your words in a second. Then edit it your way.</p>
+  <div class="prompt-card">
+    <div class="prompt-row">
+      <input id="prompt" type="text" maxlength="140"
+        placeholder="e.g. a red castle at night with trees…"
+        value="a cosy house with trees at sunset">
+      <button id="create" class="primary">✨ Create my design</button>
+      <button id="surprise" title="Random idea">🎲 Surprise me</button>
+    </div>
+    <div class="chips" id="examples"></div>
+  </div>
 </header>
 
 <main>
   <section id="stage-wrap">
     <div id="stage" aria-label="3D design canvas"><p id="stage-loading">⏳ Loading your 3D studio…</p></div>
-    <div class="row view-row">
-      <button id="rotate-left">↺ Turn</button>
-      <button id="rotate-right">Turn ↻</button>
-      <button id="zoom-out">− Zoom</button>
-      <button id="zoom-in">+ Zoom</button>
+    <div class="toolbar">
+      <button id="rotate-left" title="Turn left">↺</button>
+      <button id="rotate-right" title="Turn right">↻</button>
+      <button id="zoom-out" title="Zoom out">−</button>
+      <button id="zoom-in" title="Zoom in">+</button>
+      <button id="auto-rotate">⏸ Stop turning</button>
+      <button id="fullscreen">⛶ Full screen</button>
+      <span id="object-count" class="count"></span>
     </div>
-    <p class="hint">Drag to turn your design · tap an object to edit it</p>
+    <p class="hint">Drag to look around · scroll / pinch to zoom · tap an object to edit it</p>
   </section>
 
   <aside id="panel">
@@ -64,6 +78,7 @@
     <h2>💾 Save your design</h2>
     <div class="row">
       <button id="save-png" class="primary">📷 Download picture</button>
+      <button id="save-glb">🧊 Download 3D file (.glb)</button>
       <button id="save-json">Save design file</button>
       <label class="file-btn">Open design file
         <input id="load-json" type="file" accept=".json,application/json" hidden>
@@ -75,13 +90,13 @@
 
 <section class="card about">
   <h2>About Imagine3D</h2>
-  <p>Imagine3D is a free, open-source 3D design maker that runs entirely in your
+  <p>Imagine3D is a free, open-source 3D design studio that runs entirely in your
      browser. Type what you imagine — a castle, a rocket, a robot, a house by the
-     trees — and it builds your idea from 3D shapes in seconds. Then it's yours to
-     edit: move things, change colours, add shapes, change the sky, and download
-     your design as a picture or a design file you can reopen and keep editing.
-     It's deliberately simple and light — the whole site is a few small files,
-     so it opens fast on any phone.</p>
+     trees — and it builds your idea as a detailed 3D scene with real lighting,
+     soft shadows, skies, clouds and nature, in about a second. Then it's yours
+     to edit: move things, change colours, add shapes, change the scene, and
+     download your design as a picture, a real 3D (.glb) file, or a design file
+     you can reopen and keep editing.</p>
   <p>Your ideas never leave your device: there is no account, no upload and no
      tracking. It's made for students, creators and anyone who wants to see their
      imagination in 3D without installing heavy software.</p>
@@ -96,7 +111,7 @@
   <p>Open source (MIT) · Made by <a href="https://github.com/ammarhadsan983-prog">Ammar Hassan</a></p>
 </footer>
 
-<script src="generator.js?v=6"></script>
+<script src="generator.js?v=7"></script>
 <script>
 window.addEventListener("error", function (e) {
   var el = document.getElementById("stage-loading");
@@ -111,6 +126,8 @@ setTimeout(function () {
   }
 }, 15000);
 </script>
-<script src="app.js?v=6"></script>
+<script src="lib/three.min.js?v=7"></script>
+<script src="lib/OrbitControls.global.js?v=7"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>

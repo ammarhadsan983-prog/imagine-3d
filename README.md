@@ -13,7 +13,9 @@ Type what you imagine, for example:
 - *a robot in a garden*
 - *a lighthouse on an island*
 
-Imagine3D builds your idea from 3D shapes in seconds. Then it's yours to edit.
+Imagine3D builds your idea as a detailed 3D scene — real lighting, soft
+shadows, gradient skies, clouds, stars and nature — in about a second.
+Then it's yours to edit.
 
 ## What you can do
 
@@ -27,8 +29,11 @@ Imagine3D builds your idea from 3D shapes in seconds. Then it's yours to edit.
   change its colour, duplicate it or delete it.
 - ➕ **Add more** — houses, trees, cars, robots, shapes and more, one tap each.
 - 🌅 **Change the scene** — day, sunset, night, space, snow or desert.
-- 💾 **Save your design** — download a picture (PNG), or a design file you
-  can reopen here and keep editing.
+- 💾 **Save your design** — download a picture (PNG), a real 3D file (.glb)
+  for 3D viewers and game engines, or a design file you can reopen here and
+  keep editing.
+- 🎥 **Studio controls** — drag to orbit, pinch/scroll to zoom, auto-turn,
+  full screen, and smooth pop-in animations when your design is created.
 
 ## About
 
@@ -46,9 +51,9 @@ python3 -m http.server 8000
 # then open http://localhost:8000
 ```
 
-It is deliberately simple and light: a tiny built-in 3D renderer with no
-libraries at all, so the whole site is a few small files. It opens fast on
-any phone, needs no account, and works offline after downloading.
+Rendering uses [Three.js](https://threejs.org/) (included in `lib/`, so
+there is no CDN to wait for), with cached materials/geometries and instanced
+nature details, so scenes stay smooth even on a phone.
 
 ## Development
 
@@ -57,7 +62,7 @@ node test.js   # prompt-planner tests
 ```
 
 `generator.js` turns a written idea into a scene plan (pure functions);
-`app.js` builds, draws and edits that scene on a canvas.
+`app.js` builds, renders and edits that scene in WebGL.
 
 ## License
 

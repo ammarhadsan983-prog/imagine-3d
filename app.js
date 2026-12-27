@@ -1,43 +1,126 @@
 "use strict";
 /*
- * Imagine3D — simple and light.
- * A tiny built-in 3D renderer (no libraries): the whole site is a few
- * small files, so it opens fast on any phone and works offline.
+ * Imagine3D — a professional little 3D studio in the browser.
+ * Real-time WebGL rendering with soft shadows, gradient skies, clouds,
+ * stars and detailed low-poly models built from the visitor's words.
+ * Everything runs on the visitor's device: no account, no upload.
  */
-const { planScene, ENVIRONMENTS } = window.Imagine3DGenerator;
+const { planScene } = window.Imagine3DGenerator;
 const $ = id => document.getElementById(id);
 const stage = $("stage");
-const canvas = document.createElement("canvas");
-canvas.id = "scene";
-canvas.setAttribute("aria-label", "Your 3D design");
-stage.appendChild(canvas);
-const ctx = canvas.getContext("2d");
+
+// ---------- Renderer / scene / camera ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.08;
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+stage.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(44, 1, 0.1, 200);
+camera.position.set(17, 12, 20);
+
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 1.35, 0);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.minDistance = 5;
+controls.maxDistance = 34;
+controls.maxPolarAngle = Math.PI * 0.495;
+controls.autoRotate = true;
+controls.autoRotateSpeed = 0.7;
+
+const hemi = new THREE.HemisphereLight(0xcfe8ff, 0x5a7a4a, 0.75);
+scene.add(hemi);
+const sunLight = new THREE.DirectionalLight(0xffffff, 1.15);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.set(2048, 2048);
+sunLight.shadow.camera.left = -14; sunLight.shadow.camera.right = 14;
+sunLight.shadow.camera.top = 14; sunLight.shadow.camera.bottom = -14;
+sunLight.shadow.camera.far = 60;
+sunLight.shadow.bias = -0.0004;
+scene.add(sunLight);
+scene.add(new THREE.AmbientLight(0xffffff, 0.14));
+
+const itemsGroup = new THREE.Group();
+scene.add(itemsGroup);
+let envGroup = new THREE.Group();
+scene.add(envGroup);
 
 let items = [];
 let selected = null;
+let selectionBox = null;
 let currentEnv = "day";
 let currentTitle = "My imagination";
-let viewAngle = 0.65;
-let zoom = 1;
+let clouds = [];
+let spinners = [];
+let flames = [];
+let introStart = performance.now();
+let introFrom = camera.position.clone();
+const introTo = new THREE.Vector3(10.5, 6.8, 12.5);
+let introDone = false;
 
-// ---------- Parts: every object is a list of simple 3D shapes ----------
+// ---------- Materials & geometry (cached: fast creation, low memory) ----------
+const materialCache = new Map();
+function materialFor(color, o) {
+  o = o || {};
+  const key = [color, o.emissive || "", o.emissiveIntensity || 0,
+               o.roughness != null ? o.roughness : 0.62,
+               o.metalness || 0, o.flat ? 1 : 0, o.opacity != null ? o.opacity : 1].join("|");
+  if (!materialCache.has(key)) {
+    materialCache.set(key, new THREE.MeshStandardMaterial({
+      color,
+      roughness: o.roughness != null ? o.roughness : 0.62,
+      metalness: o.metalness || 0.04,
+      flatShading: !!o.flat,
+      emissive: o.emissive || "#000000",
+      emissiveIntensity: o.emissiveIntensity || 0,
+      transparent: o.opacity != null && o.opacity < 1,
+      opacity: o.opacity != null ? o.opacity : 1,
+    }));
+  }
+  return materialCache.get(key);
+}
+const geometryCache = new Map();
+function geometryFor(key, make) {
+  if (!geometryCache.has(key)) geometryCache.set(key, make());
+  return geometryCache.get(key);
+}
+
+function part(g, geo, color, x, y, z, o) {
+  o = o || {};
+  const m = new THREE.Mesh(geo, materialFor(color, o.material));
+  m.position.set(x, y, z);
+  if (o.rotation) m.rotation.set(o.rotation[0], o.rotation[1], o.rotation[2]);
+  if (o.scale) m.scale.set(o.scale[0], o.scale[1], o.scale[2]);
+  m.castShadow = o.shadow !== false;
+  m.receiveShadow = true;
+  m.userData.main = !!o.main;
+  m.userData.matOpts = o.material || {};
+  g.add(m);
+  return m;
+}
 function box(g, w, h, d, color, x, y, z, o) {
-  g.push({ shape: "box", w, h, d, color, x, y, z, main: !!(o && o.main) });
+  return part(g, geometryFor("b" + [w, h, d].join(","), () => new THREE.BoxGeometry(w, h, d)),
+              color, x, y, z, o);
 }
 function sphere(g, r, color, x, y, z, o) {
-  g.push({ shape: "sphere", r, color, x, y, z, main: !!(o && o.main),
-           sy: o && o.scale ? o.scale[1] : 1 });
+  return part(g, geometryFor("s" + r, () => new THREE.SphereGeometry(r, 24, 18)),
+              color, x, y, z, o);
 }
 function cyl(g, rt, rb, h, color, x, y, z, o) {
-  g.push({ shape: "cyl", r: Math.max(rt, rb), h, color, x, y, z, main: !!(o && o.main),
-           axis: o && o.rotation && Math.abs(o.rotation[2]) > 1 ? "x"
-               : o && o.rotation && Math.abs(o.rotation[0]) > 1 ? "z" : "y" });
+  return part(g, geometryFor("c" + [rt, rb, h].join(","),
+              () => new THREE.CylinderGeometry(rt, rb, h, 24)), color, x, y, z, o);
 }
 function cone(g, r, h, color, x, y, z, o) {
-  g.push({ shape: (o && o.segments === 4) ? "pyramid" : "cone", r, h, color, x, y, z,
-           main: !!(o && o.main),
-           flip: !!(o && o.rotation && Math.abs(o.rotation[0]) > 2),
-           sz: o && o.scale ? o.scale[2] : 1 });
+  o = o || {};
+  const seg = o.segments || 24;
+  const opts = Object.assign({}, o, { material: Object.assign({ flat: seg <= 8 }, o.material) });
+  return part(g, geometryFor("k" + [r, h, seg].join(","),
+              () => new THREE.ConeGeometry(r, h, seg)), color, x, y, z, opts);
 }
 
 const BUILDERS = {
@@ -143,7 +226,10 @@ const BUILDERS = {
     box(g, 2.8, 0.7, 1.2, c, 0, 0.55, 0, { main: true });
     cone(g, 0.6, 1.1, c, 1.85, 0.55, 0, { rotation: [0, 0, -Math.PI / 2], scale: [1, 1, 1] });
     cyl(g, 0.07, 0.07, 2.4, "#6b4226", -0.2, 1.9, 0);
-    g.push({ shape: "sail", color: "#ffffff", x: 0.45, y: 2, z: 0.03, w: 1.25, h: 1.9 });
+    const sailShape = new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(0, 1.9), new THREE.Vector2(1.25, 0.15)]);
+    const sail = new THREE.Mesh(new THREE.ShapeGeometry(sailShape),
+      new THREE.MeshStandardMaterial({ color: "#ffffff", side: THREE.DoubleSide, roughness: 0.8 }));
+    sail.position.set(-0.12, 1.05, 0.03); sail.castShadow = true; g.add(sail);
     box(g, 3.6, 0.08, 2.2, "#4db8e8", 0, 0.04, 0, { material: { roughness: 0.25 } });
   },
   plane(g, c) {
@@ -166,11 +252,17 @@ const BUILDERS = {
     cyl(g, 0.8, 1.15, 3, c, 0, 1.5, 0, { main: true });
     cone(g, 1.05, 0.9, "#b5523c", 0, 3.45, 0);
     box(g, 0.55, 1, 0.08, "#6b4226", 0, 0.5, 1.02);
+    const blades = new THREE.Group();
+    blades.position.set(0, 2.75, 0.95);
     for (let i = 0; i < 4; i++) {
-      const a = i * Math.PI / 2 + 0.4;
-      box(g, 0.32, 1.7, 0.06, "#ffffff", Math.sin(a) * 0.95, 2.75 + Math.cos(a) * 0.95, 0.95);
+      const holder = new THREE.Group();
+      holder.rotation.z = i * Math.PI / 2 + 0.4;
+      box(holder, 0.34, 1.7, 0.06, "#ffffff", 0, 0.95, 0);
+      blades.add(holder);
     }
-    sphere(g, 0.2, "#6b4226", 0, 2.75, 1);
+    sphere(blades, 0.2, "#6b4226", 0, 0, 0.06);
+    g.add(blades);
+    g.userData.spin = blades;
   },
   pyramid(g, c) {
     cone(g, 2.5, 2.8, c, 0, 1.4, 0, { main: true, segments: 4, rotation: [0, Math.PI / 4, 0] });
@@ -221,7 +313,7 @@ const BUILDERS = {
     if (v === 0) sphere(g, 0.85, c, 0, 1.15, 0, { main: true });
     else if (v === 1) box(g, 1.25, 1.25, 1.25, c, 0, 1.05, 0, { main: true, rotation: [0.4, 0.6, 0.2] });
     else if (v === 2) cone(g, 0.85, 2, c, 0, 1.25, 0, { main: true });
-    else g.push({ shape: "ring", color: c, x: 0, y: 1.25, z: 0, r: 0.75, main: true });
+    else part(g, new THREE.TorusGeometry(0.75, 0.3, 14, 28), c, 0, 1.25, 0, { main: true, rotation: [0.5, 0.4, 0] });
     cyl(g, 0.5, 0.65, 0.35, "#5b6b7d", 0, 0.18, 0);
   },
   cube(g, c) { box(g, 1.3, 1.3, 1.3, c, 0, 0.65, 0, { main: true }); },
@@ -229,6 +321,8 @@ const BUILDERS = {
   coneShape(g, c) { cone(g, 0.9, 1.9, c, 0, 0.95, 0, { main: true }); },
   cylinderShape(g, c) { cyl(g, 0.65, 0.65, 1.6, c, 0, 0.8, 0, { main: true }); },
 };
+
+
 
 
 
@@ -241,297 +335,387 @@ const NAMES = {
   cube: "Cube", ball: "Ball", coneShape: "Cone", cylinderShape: "Cylinder",
 };
 
-function createItem(data) {
-  const parts = [];
-  (BUILDERS[data.kind] || BUILDERS.abstract)(parts, data.color, data.variant || 0);
-  const item = {
+// Extra finishing details so models look crafted, not just stacked shapes.
+function addDetails(g, kind, c) {
+  const glow = { material: { emissive: "#ffca55", emissiveIntensity: 0.85 } };
+  if (kind === "house") {
+    sphere(g, 0.42, "#3d9b4f", -1.45, 0.35, 0.9); sphere(g, 0.34, "#2f8a43", 1.5, 0.3, 0.85);
+    for (let i = 0; i < 4; i++) cyl(g, 0.3, 0.3, 0.07, "#d8cfc0", 0, 0.04, 1.6 + i * 0.62);
+    box(g, 0.62, 0.08, 0.1, "#ffffff", -0.7, 1.3, 1.03); box(g, 0.62, 0.08, 0.1, "#ffffff", 0.7, 1.3, 1.03);
+    sphere(g, 0.06, "#f4c542", 0.18, 0.55, 1.08);
+  } else if (kind === "castle") {
+    for (let x = -1.35; x <= 1.35; x += 0.54) {
+      box(g, 0.34, 0.34, 0.22, c, x, 1.97, 1.12, { main: true });
+      box(g, 0.34, 0.34, 0.22, c, x, 1.97, -1.12, { main: true });
+    }
+    for (const x of [-1.5, 1.5]) box(g, 0.24, 0.42, 0.08, "#ffe9a3", x, 2.1, 1.68, glow);
+    box(g, 0.34, 0.8, 0.05, "#7c3aed", -0.85, 1.25, 1.24);
+    box(g, 0.34, 0.8, 0.05, "#e63946", 0.85, 1.25, 1.24);
+  } else if (kind === "car") {
+    box(g, 2.62, 0.14, 1.27, "#ffffff", 0, 0.42, 0);
+    for (const [x, z] of [[-0.85, 0.78], [0.85, 0.78], [-0.85, -0.78], [0.85, -0.78]])
+      cyl(g, 0.15, 0.15, 0.06, "#d7dee8", x, 0.34, z, { rotation: [Math.PI / 2, 0, 0], material: { metalness: 0.7, roughness: 0.3 } });
+    box(g, 0.08, 0.18, 0.5, "#333a45", -1.32, 0.62, 0);
+  } else if (kind === "tree") {
+    sphere(g, 0.55, c, 0.55, 1.45, 0.25, { main: true });
+    sphere(g, 0.48, c, -0.55, 1.6, -0.2, { main: true });
+    sphere(g, 0.11, "#f4c542", -0.3, 2.4, 0.55); sphere(g, 0.11, "#e63946", 0.2, 1.35, 0.75);
+  } else if (kind === "rocket") {
+    part(g, new THREE.TorusGeometry(0.62, 0.07, 10, 28), "#e63946", 0, 1.15, 0, { rotation: [Math.PI / 2, 0, 0] });
+    part(g, new THREE.TorusGeometry(0.32, 0.06, 10, 24), "#d7dee8", 0, 2.3, 0.52, { material: { metalness: 0.7, roughness: 0.3 } });
+  } else if (kind === "building") {
+    box(g, 0.7, 1, 0.1, "#333a45", 0, 0.5, 0.88);
+    cyl(g, 0.035, 0.035, 1, "#888", 0.5, 3.6, 0);
+    sphere(g, 0.09, "#e63946", 0.5, 4.12, 0, { material: { emissive: "#e63946", emissiveIntensity: 1 } });
+  } else if (kind === "robot") {
+    for (let i = 0; i < 3; i++)
+      sphere(g, 0.09, ["#e63946", "#f4c542", "#2a9d4a"][i], -0.28 + i * 0.28, 1.05, 0.42,
+             { material: { emissive: ["#e63946", "#f4c542", "#2a9d4a"][i], emissiveIntensity: 0.7 } });
+    box(g, 0.7, 0.16, 0.05, "#333a45", 0, 2.28, 0.42);
+  } else if (kind === "island") {
+    sphere(g, 0.3, "#ffffff", 1.55, 0.55, 1.15);
+    sphere(g, 0.3, "#e63946", 1.55, 0.55, 1.15, { scale: [1, 0.45, 1] });
+  } else if (kind === "mountain") {
+    sphere(g, 0.4, "#9aa3b2", -1.8, 0.3, 1.1, { scale: [1, 0.7, 1] });
+    sphere(g, 0.3, "#7d8694", 1.2, 0.22, 1.7, { scale: [1, 0.7, 1] });
+  }
+}
+
+function createItem(data, index) {
+  const g = new THREE.Group();
+  (BUILDERS[data.kind] || BUILDERS.abstract)(g, data.color, data.variant || 0);
+  addDetails(g, data.kind, data.color);
+  g.position.fromArray(data.position);
+  g.rotation.y = data.rotationY || 0;
+  g.userData = Object.assign(g.userData, {
     kind: data.kind, color: data.color, variant: data.variant || 0,
-    position: data.position.slice(), scale: data.scale || 1,
-    rotationY: data.rotationY || 0, parts, bounds: null,
+    targetScale: data.scale || 1,
+    born: performance.now() + (index || 0) * 90,
+  });
+  g.scale.setScalar(0.001);
+  g.traverse(m => { m.userData.item = g; });
+  itemsGroup.add(g);
+  items.push(g);
+  if (g.userData.spin) spinners.push(g.userData.spin);
+  if (data.kind === "rocket") {
+    g.traverse(m => {
+      if (m.material && m.material.emissive && m.material.emissive.getHexString() === "f97316") flames.push(m);
+    });
+  }
+  if ((data.kind === "lamp" || data.kind === "lighthouse") &&
+      items.filter(i => i.userData.light).length < 3) {
+    const light = new THREE.PointLight(0xffc46b, 0.85, 7);
+    light.position.set(0, data.kind === "lamp" ? 2.1 : 3.5, 0);
+    g.add(light);
+    g.userData.light = light;
+  }
+  updateCount();
+  return g;
+}
+function removeItem(item) {
+  itemsGroup.remove(item);
+  items = items.filter(i => i !== item);
+  spinners = spinners.filter(s => s.parent !== item);
+  updateCount();
+}
+function updateCount() {
+  const el = $("object-count");
+  if (el) el.textContent = items.length + (items.length === 1 ? " object" : " objects");
+}
+
+// ---------- Environments: gradient sky, ground, nature, stars ----------
+const ENV_VISUALS = {
+  day:    { top: "#2f8fd6", bottom: "#dff4ff", ground: "#79c25f", inner: "#8fd06f",
+            sun: "#fff3b0", sunPos: [14, 16, -10], sunI: 1.2, hemiI: 0.8, stars: false, clouds: true, nature: "grass" },
+  sunset: { top: "#4a3f8f", bottom: "#ffb37e", ground: "#63985a", inner: "#74a866",
+            sun: "#ff8c42", sunPos: [-16, 5, -12], sunI: 1.05, hemiI: 0.55, stars: false, clouds: true, nature: "grass" },
+  night:  { top: "#050a24", bottom: "#1d2b52", ground: "#274435", inner: "#30523f",
+            sun: "#f8fafc", sunPos: [12, 15, -12], sunI: 0.55, hemiI: 0.32, stars: true, clouds: false, nature: "grass" },
+  space:  { top: "#010208", bottom: "#141b38", ground: "#343a4f", inner: "#414863",
+            sun: "#dbeafe", sunPos: [14, 12, -10], sunI: 0.8, hemiI: 0.3, stars: true, clouds: false, nature: "crystal" },
+  snow:   { top: "#8fc7ee", bottom: "#ffffff", ground: "#eef7ff", inner: "#ffffff",
+            sun: "#fff3b0", sunPos: [13, 15, -10], sunI: 1.05, hemiI: 0.85, stars: false, clouds: true, nature: "snow" },
+  desert: { top: "#3fa7dd", bottom: "#ffe3ae", ground: "#e3c078", inner: "#eccf8d",
+            sun: "#ffd166", sunPos: [15, 17, -9], sunI: 1.25, hemiI: 0.8, stars: false, clouds: true, nature: "desert" },
+};
+function seeded(seed) {
+  let s = seed;
+  return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
+}
+function glowTexture() {
+  const c = document.createElement("canvas");
+  c.width = c.height = 128;
+  const x = c.getContext("2d");
+  const grad = x.createRadialGradient(64, 64, 4, 64, 64, 64);
+  grad.addColorStop(0, "rgba(255,255,255,0.9)");
+  grad.addColorStop(0.35, "rgba(255,240,200,0.45)");
+  grad.addColorStop(1, "rgba(255,240,200,0)");
+  x.fillStyle = grad;
+  x.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
+}
+const sunGlow = glowTexture();
+
+function buildEnvironment(name) {
+  const v = ENV_VISUALS[name] || ENV_VISUALS.day;
+  scene.remove(envGroup);
+  envGroup = new THREE.Group();
+  scene.add(envGroup);
+  clouds = [];
+  scene.fog = new THREE.Fog(new THREE.Color(v.bottom), 26, 70);
+  hemi.intensity = v.hemiI;
+  hemi.color.set(v.bottom);
+  sunLight.intensity = v.sunI;
+  sunLight.color.set(v.sun);
+  sunLight.position.fromArray(v.sunPos);
+
+  // Gradient sky dome
+  const sky = new THREE.Mesh(
+    new THREE.SphereGeometry(80, 24, 16),
+    new THREE.ShaderMaterial({
+      side: THREE.BackSide, depthWrite: false, fog: false,
+      uniforms: { top: { value: new THREE.Color(v.top) }, bottom: { value: new THREE.Color(v.bottom) } },
+      vertexShader: "varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }",
+      fragmentShader: "uniform vec3 top; uniform vec3 bottom; varying vec3 vP;" +
+        "void main(){ float h = clamp(normalize(vP).y * 1.6 + 0.25, 0.0, 1.0);" +
+        "gl_FragColor = vec4(mix(bottom, top, pow(h, 0.75)), 1.0); }",
+    }));
+  envGroup.add(sky);
+
+  // Sun / moon with glow
+  const sunBall = new THREE.Mesh(new THREE.SphereGeometry(2.1, 24, 18),
+    new THREE.MeshBasicMaterial({ color: v.sun, fog: false }));
+  sunBall.position.fromArray(v.sunPos).multiplyScalar(3.4);
+  envGroup.add(sunBall);
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: sunGlow, color: v.sun, transparent: true, depthWrite: false, fog: false }));
+  glow.scale.setScalar(17);
+  glow.position.copy(sunBall.position);
+  envGroup.add(glow);
+
+  // Ground: wide disc + lighter stage disc + rim ring
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(42, 48),
+    materialFor(v.ground, { roughness: 1 }));
+  ground.rotation.x = -Math.PI / 2;
+  ground.receiveShadow = true;
+  envGroup.add(ground);
+  const inner = new THREE.Mesh(new THREE.CircleGeometry(9.5, 48),
+    materialFor(v.inner, { roughness: 1 }));
+  inner.rotation.x = -Math.PI / 2;
+  inner.position.y = 0.015;
+  inner.receiveShadow = true;
+  envGroup.add(inner);
+  const rim = new THREE.Mesh(new THREE.RingGeometry(9.5, 9.85, 48),
+    materialFor("#ffffff", { roughness: 0.9, opacity: 0.55 }));
+  rim.rotation.x = -Math.PI / 2;
+  rim.position.y = 0.02;
+  envGroup.add(rim);
+
+  const rand = seeded(1234567);
+  const dummy = new THREE.Object3D();
+
+  if (v.stars) {
+    const n = 900, pos = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      const a = rand() * Math.PI * 2, e = Math.asin(rand() * 0.95), r = 72;
+      pos[i * 3] = Math.cos(a) * Math.cos(e) * r;
+      pos[i * 3 + 1] = Math.sin(e) * r + 2;
+      pos[i * 3 + 2] = Math.sin(a) * Math.cos(e) * r;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    envGroup.add(new THREE.Points(geo, new THREE.PointsMaterial({
+      color: "#ffffff", size: 0.55, sizeAttenuation: true, fog: false, transparent: true, opacity: 0.95 })));
+  }
+  if (v.clouds) {
+    for (let i = 0; i < 7; i++) {
+      const cloud = new THREE.Group();
+      const cm = materialFor("#ffffff", { roughness: 1, opacity: name === "sunset" ? 0.92 : 0.96 });
+      for (let j = 0; j < 5; j++) {
+        const puff = new THREE.Mesh(geometryFor("s" + (0.9 + j * 0.18), () => new THREE.SphereGeometry(0.9 + j * 0.18, 18, 14)), cm);
+        puff.position.set(j * 1.05 - 2.1, Math.sin(j * 1.7) * 0.28, (rand() - 0.5) * 0.8);
+        puff.scale.y = 0.55;
+        cloud.add(puff);
+      }
+      cloud.position.set((rand() - 0.5) * 52, 11 + rand() * 7, -16 - rand() * 18);
+      cloud.userData.speed = 0.14 + rand() * 0.22;
+      envGroup.add(cloud);
+      clouds.push(cloud);
+    }
+  }
+
+  // Scattered nature (instanced = hundreds of details, almost no cost)
+  const scatter = (geo, mat, count, place) => {
+    const inst = new THREE.InstancedMesh(geo, mat, count);
+    for (let i = 0; i < count; i++) { place(dummy, i); dummy.updateMatrix(); inst.setMatrixAt(i, dummy.matrix); }
+    inst.castShadow = true;
+    inst.receiveShadow = true;
+    envGroup.add(inst);
+    return inst;
   };
-  items.push(item);
-  return item;
-}
-
-// ---------- Drawing ----------
-function shade(hex, f) {
-  const n = parseInt(hex.slice(1), 16);
-  const r = Math.min(255, Math.max(0, Math.round(((n >> 16) & 255) * f)));
-  const g = Math.min(255, Math.max(0, Math.round(((n >> 8) & 255) * f)));
-  const b = Math.min(255, Math.max(0, Math.round((n & 255) * f)));
-  return "rgb(" + r + "," + g + "," + b + ")";
-}
-
-let W = 0, H = 0, S = 40, CX = 0, CY = 0;
-function project(x, y, z, angle) {
-  const cos = Math.cos(angle), sin = Math.sin(angle);
-  const rx = x * cos - z * sin;
-  const rz = x * sin + z * cos;
-  return {
-    x: CX + rx * S,
-    y: CY + (rz * 0.42 - y) * S,
-    depth: rz,
+  const ringPos = (minR, maxR) => {
+    const a = rand() * Math.PI * 2, r = minR + rand() * (maxR - minR);
+    return [Math.cos(a) * r, Math.sin(a) * r];
   };
-}
-function poly(points, fill) {
-  ctx.beginPath();
-  points.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
-  ctx.closePath();
-  ctx.fillStyle = fill;
-  ctx.fill();
-}
-function ellipse(cx, cy, rx, ry, fill) {
-  ctx.beginPath();
-  ctx.ellipse(cx, cy, Math.abs(rx), Math.abs(ry), 0, 0, Math.PI * 2);
-  ctx.fillStyle = fill;
-  ctx.fill();
-}
-
-function drawPart(item, part) {
-  const sc = item.scale;
-  const angle = viewAngle + item.rotationY;
-  const px = item.position[0] + part.x * sc;
-  const py = item.position[1] + part.y * sc;
-  const pz = item.position[2] + part.z * sc;
-  // rotate the part offset with the item
-  const c = Math.cos(item.rotationY), s = Math.sin(item.rotationY);
-  const ox = part.x * sc, oz = part.z * sc;
-  const wx = item.position[0] + ox * c - oz * s;
-  const wz = item.position[2] + ox * s + oz * c;
-  const center = project(wx, py, wz, viewAngle);
-  const u = S * sc;
-
-  if (part.shape === "box") {
-    const hw = part.w / 2, hh = part.h / 2, hd = part.d / 2;
-    const corner = (dx, dy, dz) => {
-      const lx = dx * sc, lz = dz * sc;
-      return project(item.position[0] + (part.x + dx) * sc * c - (part.z + dz) * sc * s,
-                     item.position[1] + (part.y + dy) * sc,
-                     item.position[2] + (part.x + dx) * sc * s + (part.z + dz) * sc * c,
-                     viewAngle);
-    };
-    const a = corner(-hw, -hh, -hd), b = corner(hw, -hh, -hd),
-          d = corner(hw, -hh, hd), e = corner(-hw, -hh, hd);
-    const a2 = corner(-hw, hh, -hd), b2 = corner(hw, hh, -hd),
-          d2 = corner(hw, hh, hd), e2 = corner(-hw, hh, hd);
-    poly([e, d, d2, e2], shade(part.color, 0.82));
-    poly([b, d, d2, b2], shade(part.color, 0.62));
-    poly([a2, b2, d2, e2], shade(part.color, 1.12));
-  } else if (part.shape === "sphere") {
-    const r = part.r * u;
-    const grad = ctx.createRadialGradient(center.x - r * 0.35, center.y - r * 0.35, r * 0.15,
-                                          center.x, center.y, r);
-    grad.addColorStop(0, shade(part.color, 1.25));
-    grad.addColorStop(1, shade(part.color, 0.72));
-    ellipse(center.x, center.y, r, r * (part.sy || 1), grad);
-  } else if (part.shape === "ring") {
-    ctx.beginPath();
-    ctx.arc(center.x, center.y, part.r * u, 0, Math.PI * 2);
-    ctx.strokeStyle = part.color;
-    ctx.lineWidth = part.r * u * 0.55;
-    ctx.stroke();
-  } else if (part.shape === "sail") {
-    poly([{ x: center.x - part.w * u * 0.5, y: center.y + part.h * u * 0.5 },
-          { x: center.x - part.w * u * 0.5, y: center.y - part.h * u * 0.5 },
-          { x: center.x + part.w * u * 0.5, y: center.y + part.h * u * 0.42 }],
-         shade(part.color, 0.97));
-  } else if (part.shape === "cyl" && part.axis !== "y") {
-    ellipse(center.x, center.y, part.r * u, part.r * u, shade(part.color, 0.8));
-    ellipse(center.x, center.y, part.r * u * 0.45, part.r * u * 0.45, shade(part.color, 1.15));
-  } else if (part.shape === "cyl") {
-    const r = part.r * u, hh = part.h * u / 2;
-    ctx.fillStyle = shade(part.color, 0.85);
-    ctx.fillRect(center.x - r, center.y - hh, r * 2, hh * 2);
-    ellipse(center.x, center.y + hh, r, r * 0.32, shade(part.color, 0.68));
-    ellipse(center.x, center.y - hh, r, r * 0.32, shade(part.color, 1.12));
-  } else if (part.shape === "cone" || part.shape === "pyramid") {
-    const r = part.r * u, hh = part.h * u / 2;
-    const apexY = part.flip ? center.y + hh : center.y - hh;
-    const baseY = part.flip ? center.y - hh : center.y + hh;
-    if (part.shape === "pyramid") {
-      poly([{ x: center.x, y: apexY }, { x: center.x - r, y: baseY },
-            { x: center.x, y: baseY + r * 0.3 }], shade(part.color, 0.78));
-      poly([{ x: center.x, y: apexY }, { x: center.x, y: baseY + r * 0.3 },
-            { x: center.x + r, y: baseY }], shade(part.color, 1.05));
-    } else {
-      poly([{ x: center.x, y: apexY }, { x: center.x - r, y: baseY },
-            { x: center.x + r, y: baseY }], shade(part.color, 0.92));
-      ellipse(center.x, baseY, r, r * 0.3, shade(part.color, 0.7));
-      poly([{ x: center.x, y: apexY }, { x: center.x - r * 0.25, y: baseY },
-            { x: center.x + r * 0.45, y: baseY }], shade(part.color, 1.1));
+  if (v.nature === "grass" || v.nature === "snow") {
+    scatter(new THREE.ConeGeometry(0.09, 0.42, 6),
+      materialFor(v.nature === "snow" ? "#cfe6f5" : "#4c9a3f", { flat: true, roughness: 1 }), 260, d => {
+        const [x, z] = ringPos(3.2, 15);
+        d.position.set(x, 0.2, z);
+        d.rotation.set((rand() - 0.5) * 0.35, rand() * 3, (rand() - 0.5) * 0.35);
+        d.scale.setScalar(0.7 + rand() * 1.1);
+      });
+    if (v.nature === "grass") {
+      scatter(new THREE.SphereGeometry(0.11, 10, 8),
+        materialFor("#ff8fab", { roughness: 0.8 }), 70, d => {
+          const [x, z] = ringPos(3.4, 13);
+          d.position.set(x, 0.3, z); d.rotation.set(0, 0, 0); d.scale.setScalar(0.8 + rand() * 0.9);
+        });
     }
+    // Background pine ring for depth
+    scatter(new THREE.ConeGeometry(1.15, 3.6, 8),
+      materialFor(name === "night" ? "#173d2a" : v.nature === "snow" ? "#5b8a72" : "#2f7a3d",
+                  { flat: true, roughness: 1 }), 42, d => {
+        const [x, z] = ringPos(17, 27);
+        d.position.set(x, 1.8, z); d.rotation.set(0, rand() * 3, 0);
+        d.scale.setScalar(0.9 + rand() * 1.5);
+      });
+  } else if (v.nature === "desert") {
+    scatter(new THREE.CylinderGeometry(0.16, 0.2, 1.5, 10),
+      materialFor("#3d9b4f", { roughness: 0.9 }), 26, d => {
+        const [x, z] = ringPos(11, 24);
+        d.position.set(x, 0.75, z); d.rotation.set(0, rand() * 3, 0);
+        d.scale.setScalar(0.8 + rand() * 1.2);
+      });
+    scatter(new THREE.DodecahedronGeometry(0.4),
+      materialFor("#c9a86a", { flat: true, roughness: 1 }), 60, d => {
+        const [x, z] = ringPos(4, 18);
+        d.position.set(x, 0.18, z); d.rotation.set(rand() * 3, rand() * 3, 0);
+        d.scale.setScalar(0.5 + rand() * 1.3);
+      });
+  } else if (v.nature === "crystal") {
+    scatter(new THREE.ConeGeometry(0.32, 1.7, 6),
+      materialFor("#8b5cf6", { flat: true, emissive: "#7c3aed", emissiveIntensity: 0.55, roughness: 0.35 }), 46, d => {
+        const [x, z] = ringPos(6, 20);
+        d.position.set(x, 0.7, z);
+        d.rotation.set((rand() - 0.5) * 0.5, rand() * 3, (rand() - 0.5) * 0.5);
+        d.scale.setScalar(0.6 + rand() * 1.6);
+      });
+    scatter(new THREE.DodecahedronGeometry(0.5),
+      materialFor("#565e78", { flat: true, roughness: 1 }), 70, d => {
+        const [x, z] = ringPos(4, 22);
+        d.position.set(x, 0.2, z); d.rotation.set(rand() * 3, rand() * 3, 0);
+        d.scale.setScalar(0.5 + rand() * 1.5);
+      });
   }
-  return center;
 }
-
-function draw() {
-  if (!W) return;
-  const env = ENVIRONMENTS[currentEnv] || ENVIRONMENTS.day;
-  const sky = ctx.createLinearGradient(0, 0, 0, H);
-  sky.addColorStop(0, env.sky);
-  sky.addColorStop(1, shade(env.sky, 1.18));
-  ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, W, H);
-
-  if (env.stars) {
-    ctx.fillStyle = "#ffffff";
-    for (let i = 0; i < 90; i++) {
-      const x = (i * 137.5) % W, y = (i * 89.3) % (H * 0.55);
-      ctx.globalAlpha = 0.35 + (i % 5) * 0.13;
-      ctx.fillRect(x, y, 2, 2);
-    }
-    ctx.globalAlpha = 1;
-  }
-  // sun / moon
-  ellipse(W * 0.82, H * (currentEnv === "sunset" ? 0.42 : 0.16), 26, 26, env.sun);
-
-  // ground
-  const g1 = project(-9, 0, -9, viewAngle), g2 = project(9, 0, -9, viewAngle),
-        g3 = project(9, 0, 9, viewAngle), g4 = project(-9, 0, 9, viewAngle);
-  poly([g1, g2, g3, g4], env.ground);
-  poly([g4, g3, { x: g3.x, y: H }, { x: g4.x, y: H }], shade(env.ground, 0.88));
-
-  // shadows + objects, far to near
-  const sorted = items.slice().sort((a, b) =>
-    project(a.position[0], 0, a.position[2], viewAngle).depth -
-    project(b.position[0], 0, b.position[2], viewAngle).depth);
-  for (const item of sorted) {
-    const base = project(item.position[0], item.position[1], item.position[2], viewAngle);
-    ellipse(base.x, base.y + 4, 1.5 * S * item.scale, 0.42 * S * item.scale, "rgba(0,0,0,0.16)");
-    let minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
-    const parts = item.parts.slice().sort((a, b) => (a.z + a.x) - (b.z + b.x));
-    for (const part of parts) {
-      const center = drawPart(item, part);
-      const reach = Math.max(part.w || 0, part.h || 0, (part.r || 0) * 2) * S * item.scale * 0.75;
-      minX = Math.min(minX, center.x - reach); maxX = Math.max(maxX, center.x + reach);
-      minY = Math.min(minY, center.y - reach); maxY = Math.max(maxY, center.y + reach);
-    }
-    item.bounds = { minX, minY, maxX, maxY };
-    if (item === selected) {
-      ctx.save();
-      ctx.strokeStyle = "#7c3aed";
-      ctx.lineWidth = 2.5;
-      ctx.setLineDash([7, 5]);
-      ctx.strokeRect(minX - 6, minY - 6, maxX - minX + 12, maxY - minY + 12);
-      ctx.restore();
-    }
-  }
-  document.body.dataset.ready = "1";
-  const loading = document.getElementById("stage-loading");
-  if (loading) loading.remove();
-}
-
-function resize() {
-  const w = stage.clientWidth, h = stage.clientHeight;
-  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-  canvas.width = Math.round(w * dpr);
-  canvas.height = Math.round(h * dpr);
-  canvas.style.width = w + "px";
-  canvas.style.height = h + "px";
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  W = w; H = h;
-  S = Math.min(w, h) / 13 * zoom;
-  CX = w / 2; CY = h * 0.58;
-  draw();
-}
-window.addEventListener("resize", resize);
 
 // ---------- Create / edit ----------
 function buildFromPrompt(prompt) {
   const plan = planScene(prompt);
-  items = [];
-  selected = null;
-  currentEnv = plan.environment;
-  plan.items.forEach(createItem);
-  currentTitle = plan.title;
+  items.slice().forEach(removeItem);
+  flames = [];
   select(null);
-  draw();
+  currentEnv = plan.environment;
+  buildEnvironment(currentEnv);
+  plan.items.forEach((data, i) => createItem(data, i));
+  currentTitle = plan.title;
   $("status").textContent = "✨ Created: " + plan.title + ". Tap any object to edit it.";
 }
 
 function select(item) {
   selected = item;
+  if (selectionBox) { scene.remove(selectionBox); selectionBox = null; }
   if (!item) {
     $("editor").classList.add("hidden");
     $("selected-name").textContent = "Tap an object in the scene to edit it.";
-  } else {
-    $("editor").classList.remove("hidden");
-    $("selected-name").textContent = "Editing: " + (NAMES[item.kind] || "Object");
-    $("edit-color").value = item.color;
-    $("edit-x").value = item.position[0];
-    $("edit-y").value = item.position[1];
-    $("edit-z").value = item.position[2];
-    $("edit-scale").value = item.scale;
-    $("edit-rotate").value = ((item.rotationY % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+    return;
   }
-  draw();
+  selectionBox = new THREE.BoxHelper(item, 0xa78bfa);
+  scene.add(selectionBox);
+  $("editor").classList.remove("hidden");
+  $("selected-name").textContent = "Editing: " + (NAMES[item.userData.kind] || "Object");
+  $("edit-color").value = item.userData.color;
+  $("edit-x").value = item.position.x;
+  $("edit-y").value = item.position.y;
+  $("edit-z").value = item.position.z;
+  $("edit-scale").value = item.userData.targetScale;
+  $("edit-rotate").value = ((item.rotation.y % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
 }
 
-let drag = null;
-canvas.addEventListener("pointerdown", e => {
-  drag = { x: e.clientX, y: e.clientY, angle: viewAngle, moved: false };
-  canvas.setPointerCapture(e.pointerId);
+const raycaster = new THREE.Raycaster();
+let downAt = null;
+renderer.domElement.addEventListener("pointerdown", e => {
+  downAt = { x: e.clientX, y: e.clientY };
+  introDone = true;
+  if (controls.autoRotate) setAutoRotate(false);
 });
-canvas.addEventListener("pointermove", e => {
-  if (!drag) return;
-  const dx = e.clientX - drag.x;
-  if (Math.abs(dx) > 6) drag.moved = true;
-  if (drag.moved) {
-    viewAngle = drag.angle + dx * 0.01;
-    draw();
-  }
+renderer.domElement.addEventListener("pointerup", e => {
+  if (!downAt || Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 7) return;
+  const rect = renderer.domElement.getBoundingClientRect();
+  const pointer = new THREE.Vector2(
+    ((e.clientX - rect.left) / rect.width) * 2 - 1,
+    -((e.clientY - rect.top) / rect.height) * 2 + 1);
+  raycaster.setFromCamera(pointer, camera);
+  const hits = raycaster.intersectObjects(itemsGroup.children, true);
+  select(hits.length ? hits[0].object.userData.item : null);
 });
-canvas.addEventListener("pointerup", e => {
-  if (!drag) return;
-  const wasDrag = drag.moved;
-  drag = null;
-  if (wasDrag) return;
-  const rect = canvas.getBoundingClientRect();
-  const x = e.clientX - rect.left, y = e.clientY - rect.top;
-  const hit = items.slice().reverse().find(item => item.bounds &&
-    x >= item.bounds.minX && x <= item.bounds.maxX &&
-    y >= item.bounds.minY && y <= item.bounds.maxY);
-  select(hit || null);
-});
-canvas.addEventListener("wheel", e => {
-  e.preventDefault();
-  zoom = Math.min(2.2, Math.max(0.55, zoom * (e.deltaY < 0 ? 1.1 : 0.9)));
-  resize();
-}, { passive: false });
 
-$("rotate-left").onclick = () => { viewAngle -= 0.45; draw(); };
-$("rotate-right").onclick = () => { viewAngle += 0.45; draw(); };
-$("zoom-in").onclick = () => { zoom = Math.min(2.2, zoom * 1.2); resize(); };
-$("zoom-out").onclick = () => { zoom = Math.max(0.55, zoom / 1.2); resize(); };
+function setAutoRotate(on) {
+  controls.autoRotate = on;
+  $("auto-rotate").textContent = on ? "⏸ Stop turning" : "🔄 Auto-turn";
+}
+$("auto-rotate").onclick = () => setAutoRotate(!controls.autoRotate);
+function orbitBy(angle) {
+  const offset = camera.position.clone().sub(controls.target);
+  offset.applyAxisAngle(new THREE.Vector3(0, 1, 0), angle);
+  camera.position.copy(controls.target).add(offset);
+}
+function dolly(f) {
+  const offset = camera.position.clone().sub(controls.target).multiplyScalar(f);
+  const len = Math.min(34, Math.max(5, offset.length()));
+  camera.position.copy(controls.target).add(offset.setLength(len));
+}
+$("rotate-left").onclick = () => orbitBy(0.5);
+$("rotate-right").onclick = () => orbitBy(-0.5);
+$("zoom-in").onclick = () => dolly(0.8);
+$("zoom-out").onclick = () => dolly(1.25);
+$("fullscreen").onclick = () => {
+  const wrap = $("stage-wrap");
+  if (document.fullscreenElement) document.exitFullscreen();
+  else if (wrap.requestFullscreen) wrap.requestFullscreen();
+};
 
 $("edit-color").addEventListener("input", e => {
   if (!selected) return;
-  selected.color = e.target.value;
-  selected.parts.forEach(p => { if (p.main) p.color = e.target.value; });
-  draw();
+  selected.userData.color = e.target.value;
+  selected.traverse(m => {
+    if (m.isMesh && m.userData.main) m.material = materialFor(e.target.value, m.userData.matOpts);
+  });
 });
-[["edit-x", v => selected.position[0] = v],
- ["edit-y", v => selected.position[1] = v],
- ["edit-z", v => selected.position[2] = v],
- ["edit-scale", v => selected.scale = v],
- ["edit-rotate", v => selected.rotationY = v]].forEach(([id, apply]) => {
+[["edit-x", v => selected.position.x = v],
+ ["edit-y", v => selected.position.y = v],
+ ["edit-z", v => selected.position.z = v],
+ ["edit-scale", v => selected.userData.targetScale = v],
+ ["edit-rotate", v => selected.rotation.y = v]].forEach(([id, apply]) => {
   $(id).addEventListener("input", e => {
     if (!selected) return;
     apply(parseFloat(e.target.value));
-    draw();
+    if (selectionBox) selectionBox.update();
   });
 });
 $("duplicate").onclick = () => {
   if (!selected) return;
   select(createItem({
-    kind: selected.kind, color: selected.color, variant: selected.variant,
-    position: [selected.position[0] + 1.6, selected.position[1], selected.position[2] + 0.6],
-    scale: selected.scale, rotationY: selected.rotationY,
+    kind: selected.userData.kind, color: selected.userData.color,
+    variant: selected.userData.variant,
+    position: [selected.position.x + 1.7, selected.position.y, selected.position.z + 0.7],
+    scale: selected.userData.targetScale, rotationY: selected.rotation.y,
   }));
 };
 $("remove").onclick = () => {
   if (!selected) return;
-  items = items.filter(i => i !== selected);
+  removeItem(selected);
   select(null);
   $("status").textContent = "Deleted. Your design is still yours to keep editing.";
 };
@@ -544,7 +728,7 @@ ADDABLE.forEach(kind => {
   b.textContent = "+ " + NAMES[kind];
   b.onclick = () => select(createItem({
     kind, color: $("edit-color").value,
-    position: [(Math.random() - 0.5) * 5, 0, (Math.random() - 0.5) * 4],
+    position: [(Math.random() - 0.5) * 6, 0, (Math.random() - 0.5) * 5],
     scale: 1, rotationY: 0.35, variant: Math.floor(Math.random() * 4),
   }));
   $("add-buttons").appendChild(b);
@@ -553,7 +737,7 @@ ADDABLE.forEach(kind => {
  ["space", "🚀 Space"], ["snow", "❄️ Snow"], ["desert", "🏜 Desert"]].forEach(([name, label]) => {
   const b = document.createElement("button");
   b.textContent = label;
-  b.onclick = () => { currentEnv = name; draw(); };
+  b.onclick = () => { currentEnv = name; buildEnvironment(name); };
   $("env-buttons").appendChild(b);
 });
 const EXAMPLES = [
@@ -589,22 +773,37 @@ const fileBase = () =>
   currentTitle.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40) || "imagine3d";
 
 $("save-png").onclick = () => {
-  const keep = selected;
-  selected = null;
-  draw();
-  canvas.toBlob(blob => {
+  if (selectionBox) selectionBox.visible = false;
+  renderer.render(scene, camera);
+  renderer.domElement.toBlob(blob => {
     download(blob, fileBase() + ".png");
     $("status").textContent = "📷 Picture downloaded.";
-    selected = keep;
-    draw();
+    if (selectionBox) selectionBox.visible = true;
   });
+};
+$("save-glb").onclick = () => {
+  const run = () => {
+    new THREE.GLTFExporter().parse(itemsGroup, result => {
+      download(new Blob([result], { type: "model/gltf-binary" }), fileBase() + ".glb");
+      $("status").textContent = "🧊 3D file (.glb) downloaded.";
+    }, { binary: true });
+  };
+  if (THREE.GLTFExporter) run();
+  else {
+    $("status").textContent = "Preparing your 3D file…";
+    const s = document.createElement("script");
+    s.src = "lib/GLTFExporter.global.js?v=7";
+    s.onload = run;
+    s.onerror = () => { $("status").textContent = "⚠️ The 3D exporter could not load. Check your internet and try again."; };
+    document.head.appendChild(s);
+  }
 };
 $("save-json").onclick = () => {
   const data = {
     app: "imagine3d", version: 1, title: currentTitle, environment: currentEnv,
     items: items.map(i => ({
-      kind: i.kind, color: i.color, variant: i.variant,
-      position: i.position, scale: i.scale, rotationY: i.rotationY,
+      kind: i.userData.kind, color: i.userData.color, variant: i.userData.variant,
+      position: i.position.toArray(), scale: i.userData.targetScale, rotationY: i.rotation.y,
     })),
   };
   download(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }),
@@ -617,12 +816,13 @@ $("load-json").addEventListener("change", e => {
   file.text().then(text => {
     const data = JSON.parse(text);
     if (data.app !== "imagine3d" || !Array.isArray(data.items)) throw new Error("bad file");
-    items = [];
-    selected = null;
+    items.slice().forEach(removeItem);
+    flames = [];
+    select(null);
     currentEnv = data.environment || "day";
     currentTitle = data.title || "My imagination";
-    data.items.slice(0, 200).forEach(createItem);
-    select(null);
+    buildEnvironment(currentEnv);
+    data.items.slice(0, 200).forEach((d, i) => createItem(d, i));
     $("status").textContent = "Opened: " + currentTitle + ". Keep editing!";
   }).catch(() => {
     $("status").textContent = "⚠️ That file isn't an Imagine3D design file.";
@@ -630,5 +830,50 @@ $("load-json").addEventListener("change", e => {
   e.target.value = "";
 });
 
+// ---------- Resize & render loop ----------
+function resize() {
+  const w = stage.clientWidth, h = stage.clientHeight;
+  if (!w || !h) return;
+  renderer.setSize(w, h);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+window.addEventListener("resize", resize);
+document.addEventListener("fullscreenchange", () => setTimeout(resize, 60));
+
+const clock = new THREE.Clock();
+function easeOutBack(t) {
+  const c = 1.70158;
+  return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2);
+}
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const now = performance.now();
+  if (!introDone) {
+    const t = Math.min(1, (now - introStart) / 1100);
+    const e = 1 - Math.pow(1 - t, 3);
+    camera.position.lerpVectors(introFrom, introTo, e);
+    if (t >= 1) introDone = true;
+  }
+  for (const item of items) {
+    const t = Math.min(1, Math.max(0, (now - item.userData.born) / 480));
+    item.scale.setScalar(Math.max(0.001, item.userData.targetScale * easeOutBack(t)));
+  }
+  for (const s of spinners) s.rotation.z += dt * 0.9;
+  for (const f of flames) f.scale.set(1, 0.9 + Math.sin(now * 0.03) * 0.18, 1);
+  for (const cloud of clouds) {
+    cloud.position.x += cloud.userData.speed * dt;
+    if (cloud.position.x > 34) cloud.position.x = -34;
+  }
+  if (selectionBox && selected) selectionBox.update();
+  controls.update();
+  renderer.render(scene, camera);
+}
+
 buildFromPrompt($("prompt").value);
 resize();
+animate();
+document.body.dataset.ready = "1";
+const loading = document.getElementById("stage-loading");
+if (loading) loading.remove();
