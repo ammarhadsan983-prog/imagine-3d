@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Imagine3D — Describe Your Imagination, Create & Edit a 3D Design (Free)</title>
+<meta name="description" content="Free 3D design tool in your browser. Type your imagination — a red castle at night, a rocket in space, a house with trees — and Imagine3D builds it in 3D. Then edit it: move, resize, recolour, add shapes and download your design. No account, no install.">
+<meta name="keywords" content="3d design online, create 3d from text, imagination 3d maker, free 3d editor, 3d scene builder">
+<meta property="og:title" content="Imagine3D — describe it, create it in 3D, edit it">
+<meta property="og:description" content="Type your imagination and watch it become an editable 3D design. Free, in your browser, no account.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://ammarhadsan983-prog.github.io/imagine-3d/">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧊</text></svg>">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+}}
+</script>
+</head>
+<body>
+<header>
+  <h1>🧊 Imagine3D</h1>
+  <p>Describe your imagination. Create it in 3D. Then edit it your way — free, no account.</p>
+  <div class="prompt-row">
+    <input id="prompt" type="text" maxlength="140"
+      placeholder="e.g. a red castle at night with trees…"
+      value="a cosy house with trees at sunset">
+    <button id="create" class="primary">✨ Create my design</button>
+    <button id="surprise" title="Random idea">🎲 Surprise me</button>
+  </div>
+  <div class="chips" id="examples"></div>
+</header>
+
+<main>
+  <section id="stage-wrap">
+    <div id="stage" aria-label="3D design canvas"></div>
+    <p class="hint">Drag to look around · scroll / pinch to zoom · tap an object to edit it</p>
+  </section>
+
+  <aside id="panel">
+    <h2>✏️ Edit</h2>
+    <p id="selected-name">Tap an object in the scene to edit it.</p>
+    <div id="editor" class="hidden">
+      <label>Colour <input id="edit-color" type="color" value="#e63946"></label>
+      <label>Move left ↔ right <input id="edit-x" type="range" min="-8" max="8" step="0.1"></label>
+      <label>Move up ↕ down <input id="edit-y" type="range" min="0" max="5" step="0.1"></label>
+      <label>Move near ↔ far <input id="edit-z" type="range" min="-8" max="8" step="0.1"></label>
+      <label>Size <input id="edit-scale" type="range" min="0.3" max="2.5" step="0.05"></label>
+      <label>Turn <input id="edit-rotate" type="range" min="0" max="6.28" step="0.05"></label>
+      <div class="row">
+        <button id="duplicate">⧉ Duplicate</button>
+        <button id="remove" class="danger">🗑 Delete</button>
+      </div>
+    </div>
+
+    <h2>➕ Add to your design</h2>
+    <div class="row" id="add-buttons"></div>
+
+    <h2>🌅 Scene</h2>
+    <div class="row" id="env-buttons"></div>
+
+    <h2>💾 Save your design</h2>
+    <div class="row">
+      <button id="save-png" class="primary">📷 Download picture</button>
+      <button id="save-glb">🧊 Download 3D file (.glb)</button>
+      <button id="save-json">Save design file</button>
+      <label class="file-btn">Open design file
+        <input id="load-json" type="file" accept=".json,application/json" hidden>
+      </label>
+    </div>
+    <p id="status" aria-live="polite"></p>
+  </aside>
+</main>
+
+<section class="card about">
+  <h2>About Imagine3D</h2>
+  <p>Imagine3D is a free, open-source 3D design maker that runs entirely in your
+     browser. Type what you imagine — a castle, a rocket, a robot, a house by the
+     trees — and it builds your idea from 3D shapes in seconds. Then it's yours to
+     edit: move things, change colours, add shapes, change the sky, and download
+     your design as a picture or a real 3D (.glb) file.</p>
+  <p>Your ideas never leave your device: there is no account, no upload and no
+     tracking. It's made for students, creators and anyone who wants to see their
+     imagination in 3D without installing heavy software.</p>
+  <p>
+    <a href="https://github.com/ammarhadsan983-prog/imagine-3d">⭐ View / contribute on GitHub</a> ·
+    <a href="https://ammarhadsan983-prog.github.io/quicktools/">🧰 QuickTools</a> ·
+    <a href="https://github.com/ammarhadsan983-prog/local-video-downloader">⬇️ Local Video Downloader</a>
+  </p>
+</section>
+
+<footer>
+  <p>Open source (MIT) · Made by <a href="https://github.com/ammarhadsan983-prog">Ammar Hassan</a></p>
+</footer>
+
+<script src="generator.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

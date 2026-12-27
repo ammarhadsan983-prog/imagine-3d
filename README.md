@@ -1,0 +1,70 @@
+# 🧊 Imagine3D
+
+**Describe your imagination. Create it in 3D. Then edit it your way.**
+Free, open source, no account, no install — it runs in your browser.
+
+🌐 **Website:** https://ammarhadsan983-prog.github.io/imagine-3d/
+
+Type what you imagine, for example:
+
+- *a red castle at night with trees*
+- *a rocket in space*
+- *a cosy house with trees at sunset*
+- *a robot in a garden*
+- *a lighthouse on an island*
+
+Imagine3D builds your idea from 3D shapes in seconds. Then it's yours to edit.
+
+## What you can do
+
+- ✨ **Create from words** — houses, castles, cars, rockets, robots, trees,
+  mountains, cities, bridges, boats, planes, lighthouses, windmills,
+  pyramids, flowers, snowmen, islands and more. Mention a colour, a size
+  ("big", "tiny") and a mood (night, sunset, space, snow, desert) and it
+  listens. Ideas it doesn't recognise become a colourful sculpture you can
+  still edit.
+- ✏️ **Edit everything** — tap any object to move it, resize it, turn it,
+  change its colour, duplicate it or delete it.
+- ➕ **Add more** — houses, trees, cars, robots, shapes and more, one tap each.
+- 🌅 **Change the scene** — day, sunset, night, space, snow or desert.
+- 💾 **Save your design** — download a picture (PNG), a real 3D file (.glb)
+  for 3D viewers and game engines, or a design file you can reopen here and
+  keep editing.
+
+## About
+
+Imagine3D is made for students, creators and anyone who wants to see their
+imagination in 3D without installing heavy software or paying for a
+subscription. Your ideas never leave your device: there is no account, no
+upload and no tracking — everything happens in your browser.
+
+## Run it yourself
+
+Open `index.html` in a browser, or serve the folder:
+
+```bash
+python3 -m http.server 8000
+# then open http://localhost:8000
+```
+
+It uses [Three.js](https://threejs.org/) from a CDN for the 3D rendering,
+so the first load needs internet.
+
+## Development
+
+```bash
+node test.js   # prompt-planner tests
+```
+
+`generator.js` turns a written idea into a scene plan (pure functions);
+`app.js` builds and edits that scene with Three.js.
+
+## License
+
+[MIT](LICENSE) — free to use, copy and modify, including commercially.
+
+Made by [Ammar Hassan](https://github.com/ammarhadsan983-prog). If it helped
+you create something, a ⭐ star helps other people find it.
+
+Also check out [QuickTools](https://ammarhadsan983-prog.github.io/quicktools/)
+and [Local Video Downloader](https://github.com/ammarhadsan983-prog/local-video-downloader).
