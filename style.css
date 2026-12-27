@@ -44,3 +44,7 @@ main{display:grid;grid-template-columns:1fr 320px;gap:14px;align-items:start}
 .card p{color:var(--muted)}
 a{color:var(--accent)}
 footer{text-align:center;color:var(--muted);font-size:.92rem;margin-top:18px}
+
+#stage{position:relative}
+#stage-loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  text-align:center;color:var(--muted);margin:0;padding:20px}

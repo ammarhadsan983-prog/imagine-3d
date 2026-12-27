@@ -12,14 +12,6 @@
 <meta property="og:url" content="https://ammarhadsan983-prog.github.io/imagine-3d/">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧊</text></svg>">
 <link rel="stylesheet" href="style.css">
-<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js">
-<script type="importmap">
-{"imports":{
-  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
-}}
-</script>
 </head>
 <body>
 <header>
@@ -37,7 +29,7 @@
 
 <main>
   <section id="stage-wrap">
-    <div id="stage" aria-label="3D design canvas"></div>
+    <div id="stage" aria-label="3D design canvas"><p id="stage-loading">⏳ Loading your 3D studio…</p></div>
     <p class="hint">Drag to look around · scroll / pinch to zoom · tap an object to edit it</p>
   </section>
 
@@ -98,6 +90,14 @@
 </footer>
 
 <script src="generator.js"></script>
+<script>
+setTimeout(function () {
+  if (!document.body.dataset.ready) {
+    var el = document.getElementById("stage-loading");
+    if (el) el.textContent = "Still loading… if the 3D stays blank, check your internet and try opening this page in Chrome.";
+  }
+}, 15000);
+</script>
 <script type="module" src="app.js"></script>
 </body>
 </html>

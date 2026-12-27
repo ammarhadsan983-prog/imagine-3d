@@ -47,8 +47,9 @@ python3 -m http.server 8000
 # then open http://localhost:8000
 ```
 
-It uses [Three.js](https://threejs.org/) from a CDN for the 3D rendering,
-so the first load needs internet.
+It uses [Three.js](https://threejs.org/) for the 3D rendering, included in
+the `lib/` folder, so there is no CDN to wait for and it works offline after
+downloading.
 
 ## Development
 

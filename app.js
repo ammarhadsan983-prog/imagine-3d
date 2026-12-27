@@ -1,12 +1,12 @@
-import * as THREE from "three";
-import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import * as THREE from "./lib/three.module.min.js";
+import { OrbitControls } from "./lib/OrbitControls.js";
 
 const { planScene, ENVIRONMENTS } = window.Imagine3DGenerator;
 const $ = id => document.getElementById(id);
 
 // ---------- Scene ----------
 const stage = $("stage");
-const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "low-power" });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.shadowMap.enabled = true;
 stage.appendChild(renderer.domElement);
@@ -311,7 +311,7 @@ function createItem(item) {
   group.position.set(...item.position);
   group.scale.setScalar(item.scale || 1);
   group.rotation.y = item.rotationY || 0;
-  group.userData = { ...item, isDesignItem: true };
+  group.userData = { ...group.userData, ...item, isDesignItem: true };
   group.traverse(o => { o.userData.root = group; });
   if (group.userData.spin) spinners.push(group.userData.spin);
   design.add(group);
@@ -479,7 +479,7 @@ $("save-png").onclick = () => {
 $("save-glb").onclick = async () => {
   select(null);
   $("status").textContent = "Preparing your 3D file…";
-  const { GLTFExporter } = await import("three/addons/exporters/GLTFExporter.js");
+  const { GLTFExporter } = await import("./lib/GLTFExporter.js");
   new GLTFExporter().parse(design,
     result => {
       download(new Blob([result], { type: "model/gltf-binary" }), fileBase() + ".glb");
@@ -535,6 +535,11 @@ function animate() {
   for (const s of spinners) s.rotation.z = t * 0.7;
   controls.update();
   renderer.render(scene, camera);
+  if (!document.body.dataset.ready) {
+    document.body.dataset.ready = "1";
+    const loading = document.getElementById("stage-loading");
+    if (loading) loading.remove();
+  }
 }
 buildFromPrompt($("prompt").value);
 animate();
