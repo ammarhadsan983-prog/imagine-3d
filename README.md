@@ -13,8 +13,9 @@ Type what you imagine, for example:
 - *a robot in a garden*
 - *a lighthouse on an island*
 
-Imagine3D builds your idea as a detailed 3D scene — real lighting, soft
-shadows, gradient skies, clouds, stars and nature — in about a second.
+Imagine3D builds your idea as a detailed, realistic 3D scene — textured stone, wood, brick, roof tiles
+and foliage, real lighting, soft shadows, gradient skies, clouds, stars
+and nature — in about a second.
 Then it's yours to edit.
 
 ## What you can do

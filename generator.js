@@ -10,19 +10,19 @@
  */
 
 const COLORS = {
-  red: "#e63946", blue: "#2563eb", green: "#2a9d4a", yellow: "#f4c542",
-  purple: "#7c3aed", pink: "#ec4899", orange: "#f97316", black: "#22252d",
-  white: "#f8fafc", gold: "#d4a017", silver: "#c0c6d4", brown: "#8b5a2b",
-  teal: "#14b8a6", cyan: "#06b6d4", grey: "#8a919e", gray: "#8a919e",
+  red: "#a63a3a", blue: "#3a5f8a", green: "#4a7a3f", yellow: "#c9a44a",
+  purple: "#6b5a8a", pink: "#b06a8a", orange: "#c06a35", black: "#22252d",
+  white: "#f8fafc", gold: "#d4a017", silver: "#c0c6d4", brown: "#7a5a3a",
+  teal: "#4a8a7f", cyan: "#4a7f96", grey: "#7d838c", gray: "#7d838c",
 };
 
 const DEFAULT_COLORS = {
-  house: "#f2c894", castle: "#b8bfd0", car: "#e63946", rocket: "#eef1f6",
-  robot: "#9fb4c7", tree: "#2a9d4a", mountain: "#8a919e", building: "#7ea6d8",
-  chair: "#8b5a2b", table: "#a9743f", lamp: "#f4c542", bridge: "#c96f4a",
-  boat: "#2563eb", plane: "#eef1f6", lighthouse: "#e63946",
-  windmill: "#f2e3c6", pyramid: "#e0b96a", tower: "#b8bfd0",
-  flower: "#ec4899", snowman: "#f8fafc", island: "#ecd28a", abstract: "#7c3aed",
+  house: "#e6dbc4", castle: "#9aa0ab", car: "#a63a3a", rocket: "#e8eaed",
+  robot: "#8a99a8", tree: "#4a7a3f", mountain: "#7d838c", building: "#8a97a5",
+  chair: "#7a5a3a", table: "#8a6a45", lamp: "#c9a44a", bridge: "#9a6a4f",
+  boat: "#3a5f8a", plane: "#e8eaed", lighthouse: "#a63a3a",
+  windmill: "#e2d5ba", pyramid: "#c9ad72", tower: "#9aa0ab",
+  flower: "#b06a8a", snowman: "#f8fafc", island: "#dcc491", abstract: "#6b5a8a",
 };
 
 // keyword -> kind. Longer/more specific words first.
@@ -40,19 +40,19 @@ const KEYWORDS = [
 ];
 
 const ENVIRONMENTS = {
-  day:    { sky: "#aee3ff", ground: "#7ec850", sun: "#fff3b0", stars: false },
-  sunset: { sky: "#ffb37e", ground: "#6fae5a", sun: "#ff8c42", stars: false },
+  day:    { sky: "#bcdcf2", ground: "#6d9a52", sun: "#fff3b0", stars: false },
+  sunset: { sky: "#e8a87e", ground: "#5d8552", sun: "#ff8c42", stars: false },
   night:  { sky: "#101736", ground: "#2e4a3a", sun: "#f8fafc", stars: true },
   space:  { sky: "#05060f", ground: "#3a3f52", sun: "#f8fafc", stars: true },
-  snow:   { sky: "#dceefb", ground: "#ffffff", sun: "#fff3b0", stars: false },
-  desert: { sky: "#ffe3ae", ground: "#e8c97e", sun: "#ffd166", stars: false },
+  snow:   { sky: "#d4e6f2", ground: "#ffffff", sun: "#fff3b0", stars: false },
+  desert: { sky: "#f0d9a8", ground: "#d9bc7e", sun: "#ffd166", stars: false },
 };
 
 function pickColor(text, kind) {
   for (const [name, hex] of Object.entries(COLORS)) {
     if (new RegExp("\\b" + name + "\\b").test(text)) return hex;
   }
-  return DEFAULT_COLORS[kind] || "#7c3aed";
+  return DEFAULT_COLORS[kind] || "#6b5a8a";
 }
 
 function pickEnvironment(text) {
@@ -104,7 +104,7 @@ function planScene(prompt) {
     // Unknown idea: build a colourful abstract sculpture from the words,
     // so the visitor always gets something they can edit.
     const seed = hashCode(text || "imagination");
-    const palette = ["#7c3aed", "#2563eb", "#ec4899", "#f4c542", "#14b8a6"];
+    const palette = ["#6b5a8a", "#3a5f8a", "#b06a8a", "#c9a44a", "#4a8a7f"];
     const n = 5 + (seed % 4);
     for (let i = 0; i < n; i++) {
       items.push({

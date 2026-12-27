@@ -6,7 +6,7 @@ const { planScene } = require("./generator.js");
 // A described scene: kind, colour and environment are understood.
 let plan = planScene("a red castle at night with trees");
 assert.strictEqual(plan.environment, "night");
-assert.ok(plan.items.some(i => i.kind === "castle" && i.color === "#e63946"));
+assert.ok(plan.items.some(i => i.kind === "castle" && i.color === "#a63a3a"));
 assert.ok(plan.items.some(i => i.kind === "tree"));
 
 // Counts and scale words.
@@ -16,7 +16,7 @@ assert.ok(plan.items[0].scale > 1);
 
 plan = planScene("3 small blue cars");
 assert.strictEqual(plan.items.filter(i => i.kind === "car").length, 3);
-assert.strictEqual(plan.items[0].color, "#2563eb");
+assert.strictEqual(plan.items[0].color, "#3a5f8a");
 assert.ok(plan.items[0].scale < 1);
 
 // Environments.
