@@ -15,7 +15,7 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
 camera.position.set(9, 6.5, 11);
 
-const controls = new OrbitControls(camera, renderer.domElement);
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
 controls.target.set(0, 1.4, 0);
 controls.maxPolarAngle = Math.PI / 2.05;
 controls.minDistance = 4;
@@ -95,7 +95,7 @@ function part(group, geo, color, x, y, z, opts = {}) {
 const box = (g, w, h, d, c, x, y, z, o) => part(g, new THREE.BoxGeometry(w, h, d), c, x, y, z, o);
 const sphere = (g, r, c, x, y, z, o) => part(g, new THREE.SphereGeometry(r, 18, 12), c, x, y, z, o);
 const cyl = (g, rt, rb, h, c, x, y, z, o) => part(g, new THREE.CylinderGeometry(rt, rb, h, 16), c, x, y, z, o);
-const cone = (g, r, h, c, x, y, z, o) => part(g, new THREE.ConeGeometry(r, h, o?.segments || 18), c, x, y, z, o);
+const cone = (g, r, h, c, x, y, z, o) => part(g, new THREE.ConeGeometry(r, h, (o && o.segments) || 18), c, x, y, z, o);
 
 const BUILDERS = {
   house(g, c) {
@@ -479,8 +479,16 @@ $("save-png").onclick = () => {
 $("save-glb").onclick = async () => {
   select(null);
   $("status").textContent = "Preparing your 3D file…";
-  const { GLTFExporter } = await import("./lib/GLTFExporter.js");
-  new GLTFExporter().parse(design,
+  if (!window.THREE.GLTFExporter) {
+    await new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = "lib/GLTFExporter.global.js?v=4";
+      script.onload = resolve;
+      script.onerror = reject;
+      document.head.appendChild(script);
+    });
+  }
+  new THREE.GLTFExporter().parse(design,
     result => {
       download(new Blob([result], { type: "model/gltf-binary" }), fileBase() + ".glb");
       $("status").textContent = "🧊 3D file (.glb) downloaded — open it in any 3D viewer or game engine.";
