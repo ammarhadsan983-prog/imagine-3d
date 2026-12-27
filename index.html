@@ -11,7 +11,7 @@
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://ammarhadsan983-prog.github.io/imagine-3d/">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🧊</text></svg>">
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 <header>
@@ -30,7 +30,13 @@
 <main>
   <section id="stage-wrap">
     <div id="stage" aria-label="3D design canvas"><p id="stage-loading">⏳ Loading your 3D studio…</p></div>
-    <p class="hint">Drag to look around · scroll / pinch to zoom · tap an object to edit it</p>
+    <div class="row view-row">
+      <button id="rotate-left">↺ Turn</button>
+      <button id="rotate-right">Turn ↻</button>
+      <button id="zoom-out">− Zoom</button>
+      <button id="zoom-in">+ Zoom</button>
+    </div>
+    <p class="hint">Drag to turn your design · tap an object to edit it</p>
   </section>
 
   <aside id="panel">
@@ -58,7 +64,6 @@
     <h2>💾 Save your design</h2>
     <div class="row">
       <button id="save-png" class="primary">📷 Download picture</button>
-      <button id="save-glb">🧊 Download 3D file (.glb)</button>
       <button id="save-json">Save design file</button>
       <label class="file-btn">Open design file
         <input id="load-json" type="file" accept=".json,application/json" hidden>
@@ -74,7 +79,9 @@
      browser. Type what you imagine — a castle, a rocket, a robot, a house by the
      trees — and it builds your idea from 3D shapes in seconds. Then it's yours to
      edit: move things, change colours, add shapes, change the sky, and download
-     your design as a picture or a real 3D (.glb) file.</p>
+     your design as a picture or a design file you can reopen and keep editing.
+     It's deliberately simple and light — the whole site is a few small files,
+     so it opens fast on any phone.</p>
   <p>Your ideas never leave your device: there is no account, no upload and no
      tracking. It's made for students, creators and anyone who wants to see their
      imagination in 3D without installing heavy software.</p>
@@ -89,7 +96,7 @@
   <p>Open source (MIT) · Made by <a href="https://github.com/ammarhadsan983-prog">Ammar Hassan</a></p>
 </footer>
 
-<script src="generator.js?v=5"></script>
+<script src="generator.js?v=6"></script>
 <script>
 window.addEventListener("error", function (e) {
   var el = document.getElementById("stage-loading");
@@ -104,8 +111,6 @@ setTimeout(function () {
   }
 }, 15000);
 </script>
-<script src="lib/three.min.js?v=5"></script>
-<script src="lib/OrbitControls.global.js?v=5"></script>
-<script src="app.js?v=5"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>

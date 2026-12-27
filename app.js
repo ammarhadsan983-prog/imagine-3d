@@ -1,101 +1,44 @@
 "use strict";
-/* global THREE */
-
+/*
+ * Imagine3D — simple and light.
+ * A tiny built-in 3D renderer (no libraries): the whole site is a few
+ * small files, so it opens fast on any phone and works offline.
+ */
 const { planScene, ENVIRONMENTS } = window.Imagine3DGenerator;
 const $ = id => document.getElementById(id);
-
-// ---------- Scene ----------
 const stage = $("stage");
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "low-power" });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
-renderer.shadowMap.enabled = true;
-stage.appendChild(renderer.domElement);
+const canvas = document.createElement("canvas");
+canvas.id = "scene";
+canvas.setAttribute("aria-label", "Your 3D design");
+stage.appendChild(canvas);
+const ctx = canvas.getContext("2d");
 
-const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
-camera.position.set(9, 6.5, 11);
-
-const controls = new THREE.OrbitControls(camera, renderer.domElement);
-controls.target.set(0, 1.4, 0);
-controls.maxPolarAngle = Math.PI / 2.05;
-controls.minDistance = 4;
-controls.maxDistance = 40;
-
-const hemi = new THREE.HemisphereLight(0xffffff, 0x446644, 0.95);
-scene.add(hemi);
-const sunLight = new THREE.DirectionalLight(0xffffff, 1.6);
-sunLight.position.set(8, 14, 6);
-sunLight.castShadow = true;
-sunLight.shadow.mapSize.set(1024, 1024);
-scene.add(sunLight);
-
-const ground = new THREE.Mesh(
-  new THREE.CircleGeometry(16, 36),
-  new THREE.MeshStandardMaterial({ color: "#7ec850", roughness: 1 })
-);
-ground.rotation.x = -Math.PI / 2;
-ground.receiveShadow = true;
-scene.add(ground);
-
-const sunBall = new THREE.Mesh(
-  new THREE.SphereGeometry(1.1, 18, 14),
-  new THREE.MeshBasicMaterial({ color: "#fff3b0" })
-);
-sunBall.position.set(-11, 9, -14);
-scene.add(sunBall);
-
-let stars = null;
-function makeStars() {
-  const geo = new THREE.BufferGeometry();
-  const pos = [];
-  for (let i = 0; i < 400; i++) {
-    const a = Math.random() * Math.PI * 2, e = Math.random() * Math.PI * 0.48, r = 60;
-    pos.push(Math.cos(a) * Math.cos(e) * r, Math.sin(e) * r + 2, Math.sin(a) * Math.cos(e) * r);
-  }
-  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  return new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.35 }));
-}
-
-let currentEnv = "day";
-function setEnvironment(name) {
-  const env = ENVIRONMENTS[name] || ENVIRONMENTS.day;
-  currentEnv = name;
-  scene.background = new THREE.Color(env.sky);
-  scene.fog = new THREE.Fog(env.sky, 30, 80);
-  ground.material.color.set(env.ground);
-  sunBall.material.color.set(env.sun);
-  sunBall.position.y = name === "sunset" ? 3.2 : 9;
-  hemi.intensity = (name === "night" || name === "space") ? 0.45 : 0.95;
-  sunLight.intensity = (name === "night" || name === "space") ? 0.55 : 1.6;
-  if (stars) { scene.remove(stars); stars = null; }
-  if (env.stars) { stars = makeStars(); scene.add(stars); }
-}
-
-// ---------- Building blocks ----------
-const design = new THREE.Group();
-scene.add(design);
+let items = [];
 let selected = null;
-const spinners = [];
-let selectionBox = null;
+let currentEnv = "day";
+let currentTitle = "My imagination";
+let viewAngle = 0.65;
+let zoom = 1;
 
-function mat(color, opts = {}) {
-  return new THREE.MeshStandardMaterial({ color, roughness: 0.75, metalness: 0.05, ...opts });
+// ---------- Parts: every object is a list of simple 3D shapes ----------
+function box(g, w, h, d, color, x, y, z, o) {
+  g.push({ shape: "box", w, h, d, color, x, y, z, main: !!(o && o.main) });
 }
-function part(group, geo, color, x, y, z, opts = {}) {
-  const mesh = new THREE.Mesh(geo, mat(color, opts.material));
-  mesh.position.set(x, y, z);
-  if (opts.rotation) mesh.rotation.set(...opts.rotation);
-  if (opts.scale) mesh.scale.set(...opts.scale);
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  mesh.userData.main = !!opts.main;
-  group.add(mesh);
-  return mesh;
+function sphere(g, r, color, x, y, z, o) {
+  g.push({ shape: "sphere", r, color, x, y, z, main: !!(o && o.main),
+           sy: o && o.scale ? o.scale[1] : 1 });
 }
-const box = (g, w, h, d, c, x, y, z, o) => part(g, new THREE.BoxGeometry(w, h, d), c, x, y, z, o);
-const sphere = (g, r, c, x, y, z, o) => part(g, new THREE.SphereGeometry(r, 18, 12), c, x, y, z, o);
-const cyl = (g, rt, rb, h, c, x, y, z, o) => part(g, new THREE.CylinderGeometry(rt, rb, h, 16), c, x, y, z, o);
-const cone = (g, r, h, c, x, y, z, o) => part(g, new THREE.ConeGeometry(r, h, (o && o.segments) || 18), c, x, y, z, o);
+function cyl(g, rt, rb, h, color, x, y, z, o) {
+  g.push({ shape: "cyl", r: Math.max(rt, rb), h, color, x, y, z, main: !!(o && o.main),
+           axis: o && o.rotation && Math.abs(o.rotation[2]) > 1 ? "x"
+               : o && o.rotation && Math.abs(o.rotation[0]) > 1 ? "z" : "y" });
+}
+function cone(g, r, h, color, x, y, z, o) {
+  g.push({ shape: (o && o.segments === 4) ? "pyramid" : "cone", r, h, color, x, y, z,
+           main: !!(o && o.main),
+           flip: !!(o && o.rotation && Math.abs(o.rotation[0]) > 2),
+           sz: o && o.scale ? o.scale[2] : 1 });
+}
 
 const BUILDERS = {
   house(g, c) {
@@ -200,10 +143,7 @@ const BUILDERS = {
     box(g, 2.8, 0.7, 1.2, c, 0, 0.55, 0, { main: true });
     cone(g, 0.6, 1.1, c, 1.85, 0.55, 0, { rotation: [0, 0, -Math.PI / 2], scale: [1, 1, 1] });
     cyl(g, 0.07, 0.07, 2.4, "#6b4226", -0.2, 1.9, 0);
-    const sailShape = new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(0, 1.9), new THREE.Vector2(1.25, 0.15)]);
-    const sail = new THREE.Mesh(new THREE.ShapeGeometry(sailShape),
-      new THREE.MeshStandardMaterial({ color: "#ffffff", side: THREE.DoubleSide }));
-    sail.position.set(-0.12, 1.05, 0.03); sail.castShadow = true; g.add(sail);
+    g.push({ shape: "sail", color: "#ffffff", x: 0.45, y: 2, z: 0.03, w: 1.25, h: 1.9 });
     box(g, 3.6, 0.08, 2.2, "#4db8e8", 0, 0.04, 0, { material: { roughness: 0.25 } });
   },
   plane(g, c) {
@@ -226,17 +166,11 @@ const BUILDERS = {
     cyl(g, 0.8, 1.15, 3, c, 0, 1.5, 0, { main: true });
     cone(g, 1.05, 0.9, "#b5523c", 0, 3.45, 0);
     box(g, 0.55, 1, 0.08, "#6b4226", 0, 0.5, 1.02);
-    const blades = new THREE.Group();
-    blades.position.set(0, 2.75, 0.95);
     for (let i = 0; i < 4; i++) {
-      const b = box(blades, 0.32, 1.7, 0.06, "#ffffff", 0, 0.95, 0);
-      const holder = new THREE.Group();
-      holder.rotation.z = i * Math.PI / 2 + 0.4;
-      blades.remove(b); holder.add(b); blades.add(holder);
+      const a = i * Math.PI / 2 + 0.4;
+      box(g, 0.32, 1.7, 0.06, "#ffffff", Math.sin(a) * 0.95, 2.75 + Math.cos(a) * 0.95, 0.95);
     }
-    sphere(blades, 0.2, "#6b4226", 0, 0, 0.05);
-    g.add(blades);
-    g.userData.spin = blades;
+    sphere(g, 0.2, "#6b4226", 0, 2.75, 1);
   },
   pyramid(g, c) {
     cone(g, 2.5, 2.8, c, 0, 1.4, 0, { main: true, segments: 4, rotation: [0, Math.PI / 4, 0] });
@@ -287,7 +221,7 @@ const BUILDERS = {
     if (v === 0) sphere(g, 0.85, c, 0, 1.15, 0, { main: true });
     else if (v === 1) box(g, 1.25, 1.25, 1.25, c, 0, 1.05, 0, { main: true, rotation: [0.4, 0.6, 0.2] });
     else if (v === 2) cone(g, 0.85, 2, c, 0, 1.25, 0, { main: true });
-    else part(g, new THREE.TorusGeometry(0.75, 0.3, 12, 24), c, 0, 1.25, 0, { main: true, rotation: [0.5, 0.4, 0] });
+    else g.push({ shape: "ring", color: c, x: 0, y: 1.25, z: 0, r: 0.75, main: true });
     cyl(g, 0.5, 0.65, 0.35, "#5b6b7d", 0, 0.18, 0);
   },
   cube(g, c) { box(g, 1.3, 1.3, 1.3, c, 0, 0.65, 0, { main: true }); },
@@ -295,6 +229,8 @@ const BUILDERS = {
   coneShape(g, c) { cone(g, 0.9, 1.9, c, 0, 0.95, 0, { main: true }); },
   cylinderShape(g, c) { cyl(g, 0.65, 0.65, 1.6, c, 0, 0.8, 0, { main: true }); },
 };
+
+
 
 const NAMES = {
   house: "House", castle: "Castle", car: "Car", rocket: "Rocket", robot: "Robot",
@@ -305,160 +241,343 @@ const NAMES = {
   cube: "Cube", ball: "Ball", coneShape: "Cone", cylinderShape: "Cylinder",
 };
 
-function createItem(item) {
-  const group = new THREE.Group();
-  (BUILDERS[item.kind] || BUILDERS.abstract)(group, item.color, item.variant || 0);
-  group.position.set(...item.position);
-  group.scale.setScalar(item.scale || 1);
-  group.rotation.y = item.rotationY || 0;
-  group.userData = { ...group.userData, ...item, isDesignItem: true };
-  group.traverse(o => { o.userData.root = group; });
-  if (group.userData.spin) spinners.push(group.userData.spin);
-  design.add(group);
-  return group;
+function createItem(data) {
+  const parts = [];
+  (BUILDERS[data.kind] || BUILDERS.abstract)(parts, data.color, data.variant || 0);
+  const item = {
+    kind: data.kind, color: data.color, variant: data.variant || 0,
+    position: data.position.slice(), scale: data.scale || 1,
+    rotationY: data.rotationY || 0, parts, bounds: null,
+  };
+  items.push(item);
+  return item;
 }
 
-function clearDesign() {
-  select(null);
-  spinners.length = 0;
-  while (design.children.length) design.remove(design.children[0]);
+// ---------- Drawing ----------
+function shade(hex, f) {
+  const n = parseInt(hex.slice(1), 16);
+  const r = Math.min(255, Math.max(0, Math.round(((n >> 16) & 255) * f)));
+  const g = Math.min(255, Math.max(0, Math.round(((n >> 8) & 255) * f)));
+  const b = Math.min(255, Math.max(0, Math.round((n & 255) * f)));
+  return "rgb(" + r + "," + g + "," + b + ")";
 }
 
-let currentTitle = "My imagination";
+let W = 0, H = 0, S = 40, CX = 0, CY = 0;
+function project(x, y, z, angle) {
+  const cos = Math.cos(angle), sin = Math.sin(angle);
+  const rx = x * cos - z * sin;
+  const rz = x * sin + z * cos;
+  return {
+    x: CX + rx * S,
+    y: CY + (rz * 0.42 - y) * S,
+    depth: rz,
+  };
+}
+function poly(points, fill) {
+  ctx.beginPath();
+  points.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
+  ctx.closePath();
+  ctx.fillStyle = fill;
+  ctx.fill();
+}
+function ellipse(cx, cy, rx, ry, fill) {
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, Math.abs(rx), Math.abs(ry), 0, 0, Math.PI * 2);
+  ctx.fillStyle = fill;
+  ctx.fill();
+}
+
+function drawPart(item, part) {
+  const sc = item.scale;
+  const angle = viewAngle + item.rotationY;
+  const px = item.position[0] + part.x * sc;
+  const py = item.position[1] + part.y * sc;
+  const pz = item.position[2] + part.z * sc;
+  // rotate the part offset with the item
+  const c = Math.cos(item.rotationY), s = Math.sin(item.rotationY);
+  const ox = part.x * sc, oz = part.z * sc;
+  const wx = item.position[0] + ox * c - oz * s;
+  const wz = item.position[2] + ox * s + oz * c;
+  const center = project(wx, py, wz, viewAngle);
+  const u = S * sc;
+
+  if (part.shape === "box") {
+    const hw = part.w / 2, hh = part.h / 2, hd = part.d / 2;
+    const corner = (dx, dy, dz) => {
+      const lx = dx * sc, lz = dz * sc;
+      return project(item.position[0] + (part.x + dx) * sc * c - (part.z + dz) * sc * s,
+                     item.position[1] + (part.y + dy) * sc,
+                     item.position[2] + (part.x + dx) * sc * s + (part.z + dz) * sc * c,
+                     viewAngle);
+    };
+    const a = corner(-hw, -hh, -hd), b = corner(hw, -hh, -hd),
+          d = corner(hw, -hh, hd), e = corner(-hw, -hh, hd);
+    const a2 = corner(-hw, hh, -hd), b2 = corner(hw, hh, -hd),
+          d2 = corner(hw, hh, hd), e2 = corner(-hw, hh, hd);
+    poly([e, d, d2, e2], shade(part.color, 0.82));
+    poly([b, d, d2, b2], shade(part.color, 0.62));
+    poly([a2, b2, d2, e2], shade(part.color, 1.12));
+  } else if (part.shape === "sphere") {
+    const r = part.r * u;
+    const grad = ctx.createRadialGradient(center.x - r * 0.35, center.y - r * 0.35, r * 0.15,
+                                          center.x, center.y, r);
+    grad.addColorStop(0, shade(part.color, 1.25));
+    grad.addColorStop(1, shade(part.color, 0.72));
+    ellipse(center.x, center.y, r, r * (part.sy || 1), grad);
+  } else if (part.shape === "ring") {
+    ctx.beginPath();
+    ctx.arc(center.x, center.y, part.r * u, 0, Math.PI * 2);
+    ctx.strokeStyle = part.color;
+    ctx.lineWidth = part.r * u * 0.55;
+    ctx.stroke();
+  } else if (part.shape === "sail") {
+    poly([{ x: center.x - part.w * u * 0.5, y: center.y + part.h * u * 0.5 },
+          { x: center.x - part.w * u * 0.5, y: center.y - part.h * u * 0.5 },
+          { x: center.x + part.w * u * 0.5, y: center.y + part.h * u * 0.42 }],
+         shade(part.color, 0.97));
+  } else if (part.shape === "cyl" && part.axis !== "y") {
+    ellipse(center.x, center.y, part.r * u, part.r * u, shade(part.color, 0.8));
+    ellipse(center.x, center.y, part.r * u * 0.45, part.r * u * 0.45, shade(part.color, 1.15));
+  } else if (part.shape === "cyl") {
+    const r = part.r * u, hh = part.h * u / 2;
+    ctx.fillStyle = shade(part.color, 0.85);
+    ctx.fillRect(center.x - r, center.y - hh, r * 2, hh * 2);
+    ellipse(center.x, center.y + hh, r, r * 0.32, shade(part.color, 0.68));
+    ellipse(center.x, center.y - hh, r, r * 0.32, shade(part.color, 1.12));
+  } else if (part.shape === "cone" || part.shape === "pyramid") {
+    const r = part.r * u, hh = part.h * u / 2;
+    const apexY = part.flip ? center.y + hh : center.y - hh;
+    const baseY = part.flip ? center.y - hh : center.y + hh;
+    if (part.shape === "pyramid") {
+      poly([{ x: center.x, y: apexY }, { x: center.x - r, y: baseY },
+            { x: center.x, y: baseY + r * 0.3 }], shade(part.color, 0.78));
+      poly([{ x: center.x, y: apexY }, { x: center.x, y: baseY + r * 0.3 },
+            { x: center.x + r, y: baseY }], shade(part.color, 1.05));
+    } else {
+      poly([{ x: center.x, y: apexY }, { x: center.x - r, y: baseY },
+            { x: center.x + r, y: baseY }], shade(part.color, 0.92));
+      ellipse(center.x, baseY, r, r * 0.3, shade(part.color, 0.7));
+      poly([{ x: center.x, y: apexY }, { x: center.x - r * 0.25, y: baseY },
+            { x: center.x + r * 0.45, y: baseY }], shade(part.color, 1.1));
+    }
+  }
+  return center;
+}
+
+function draw() {
+  if (!W) return;
+  const env = ENVIRONMENTS[currentEnv] || ENVIRONMENTS.day;
+  const sky = ctx.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, env.sky);
+  sky.addColorStop(1, shade(env.sky, 1.18));
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, W, H);
+
+  if (env.stars) {
+    ctx.fillStyle = "#ffffff";
+    for (let i = 0; i < 90; i++) {
+      const x = (i * 137.5) % W, y = (i * 89.3) % (H * 0.55);
+      ctx.globalAlpha = 0.35 + (i % 5) * 0.13;
+      ctx.fillRect(x, y, 2, 2);
+    }
+    ctx.globalAlpha = 1;
+  }
+  // sun / moon
+  ellipse(W * 0.82, H * (currentEnv === "sunset" ? 0.42 : 0.16), 26, 26, env.sun);
+
+  // ground
+  const g1 = project(-9, 0, -9, viewAngle), g2 = project(9, 0, -9, viewAngle),
+        g3 = project(9, 0, 9, viewAngle), g4 = project(-9, 0, 9, viewAngle);
+  poly([g1, g2, g3, g4], env.ground);
+  poly([g4, g3, { x: g3.x, y: H }, { x: g4.x, y: H }], shade(env.ground, 0.88));
+
+  // shadows + objects, far to near
+  const sorted = items.slice().sort((a, b) =>
+    project(a.position[0], 0, a.position[2], viewAngle).depth -
+    project(b.position[0], 0, b.position[2], viewAngle).depth);
+  for (const item of sorted) {
+    const base = project(item.position[0], item.position[1], item.position[2], viewAngle);
+    ellipse(base.x, base.y + 4, 1.5 * S * item.scale, 0.42 * S * item.scale, "rgba(0,0,0,0.16)");
+    let minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
+    const parts = item.parts.slice().sort((a, b) => (a.z + a.x) - (b.z + b.x));
+    for (const part of parts) {
+      const center = drawPart(item, part);
+      const reach = Math.max(part.w || 0, part.h || 0, (part.r || 0) * 2) * S * item.scale * 0.75;
+      minX = Math.min(minX, center.x - reach); maxX = Math.max(maxX, center.x + reach);
+      minY = Math.min(minY, center.y - reach); maxY = Math.max(maxY, center.y + reach);
+    }
+    item.bounds = { minX, minY, maxX, maxY };
+    if (item === selected) {
+      ctx.save();
+      ctx.strokeStyle = "#7c3aed";
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([7, 5]);
+      ctx.strokeRect(minX - 6, minY - 6, maxX - minX + 12, maxY - minY + 12);
+      ctx.restore();
+    }
+  }
+  document.body.dataset.ready = "1";
+  const loading = document.getElementById("stage-loading");
+  if (loading) loading.remove();
+}
+
+function resize() {
+  const w = stage.clientWidth, h = stage.clientHeight;
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+  canvas.width = Math.round(w * dpr);
+  canvas.height = Math.round(h * dpr);
+  canvas.style.width = w + "px";
+  canvas.style.height = h + "px";
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  W = w; H = h;
+  S = Math.min(w, h) / 13 * zoom;
+  CX = w / 2; CY = h * 0.58;
+  draw();
+}
+window.addEventListener("resize", resize);
+
+// ---------- Create / edit ----------
 function buildFromPrompt(prompt) {
   const plan = planScene(prompt);
-  clearDesign();
-  setEnvironment(plan.environment);
+  items = [];
+  selected = null;
+  currentEnv = plan.environment;
   plan.items.forEach(createItem);
   currentTitle = plan.title;
-  $("status").textContent = `✨ Created: ${plan.title}. Tap any object to edit it.`;
+  select(null);
+  draw();
+  $("status").textContent = "✨ Created: " + plan.title + ". Tap any object to edit it.";
 }
 
-// ---------- Editing ----------
-function select(group) {
-  selected = group;
-  if (selectionBox) { scene.remove(selectionBox); selectionBox = null; }
-  if (!group) {
+function select(item) {
+  selected = item;
+  if (!item) {
     $("editor").classList.add("hidden");
     $("selected-name").textContent = "Tap an object in the scene to edit it.";
-    return;
+  } else {
+    $("editor").classList.remove("hidden");
+    $("selected-name").textContent = "Editing: " + (NAMES[item.kind] || "Object");
+    $("edit-color").value = item.color;
+    $("edit-x").value = item.position[0];
+    $("edit-y").value = item.position[1];
+    $("edit-z").value = item.position[2];
+    $("edit-scale").value = item.scale;
+    $("edit-rotate").value = ((item.rotationY % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
   }
-  selectionBox = new THREE.BoxHelper(group, 0x7c3aed);
-  scene.add(selectionBox);
-  $("editor").classList.remove("hidden");
-  $("selected-name").textContent = "Editing: " + (NAMES[group.userData.kind] || "Object");
-  $("edit-color").value = group.userData.color;
-  $("edit-x").value = group.position.x;
-  $("edit-y").value = group.position.y;
-  $("edit-z").value = group.position.z;
-  $("edit-scale").value = group.scale.x;
-  $("edit-rotate").value = ((group.rotation.y % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
-}
-function refreshSelectionBox() {
-  if (selected && selectionBox) selectionBox.update(selected);
+  draw();
 }
 
-const raycaster = new THREE.Raycaster();
-let downAt = null;
-renderer.domElement.addEventListener("pointerdown", e => { downAt = [e.clientX, e.clientY]; });
-renderer.domElement.addEventListener("pointerup", e => {
-  if (!downAt) return;
-  const moved = Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]);
-  downAt = null;
-  if (moved > 6) return; // it was a camera drag, not a tap
-  const rect = renderer.domElement.getBoundingClientRect();
-  const pointer = new THREE.Vector2(
-    ((e.clientX - rect.left) / rect.width) * 2 - 1,
-    -((e.clientY - rect.top) / rect.height) * 2 + 1
-  );
-  raycaster.setFromCamera(pointer, camera);
-  const hits = raycaster.intersectObjects(design.children, true);
-  select(hits.length ? hits[0].object.userData.root : null);
+let drag = null;
+canvas.addEventListener("pointerdown", e => {
+  drag = { x: e.clientX, y: e.clientY, angle: viewAngle, moved: false };
+  canvas.setPointerCapture(e.pointerId);
 });
+canvas.addEventListener("pointermove", e => {
+  if (!drag) return;
+  const dx = e.clientX - drag.x;
+  if (Math.abs(dx) > 6) drag.moved = true;
+  if (drag.moved) {
+    viewAngle = drag.angle + dx * 0.01;
+    draw();
+  }
+});
+canvas.addEventListener("pointerup", e => {
+  if (!drag) return;
+  const wasDrag = drag.moved;
+  drag = null;
+  if (wasDrag) return;
+  const rect = canvas.getBoundingClientRect();
+  const x = e.clientX - rect.left, y = e.clientY - rect.top;
+  const hit = items.slice().reverse().find(item => item.bounds &&
+    x >= item.bounds.minX && x <= item.bounds.maxX &&
+    y >= item.bounds.minY && y <= item.bounds.maxY);
+  select(hit || null);
+});
+canvas.addEventListener("wheel", e => {
+  e.preventDefault();
+  zoom = Math.min(2.2, Math.max(0.55, zoom * (e.deltaY < 0 ? 1.1 : 0.9)));
+  resize();
+}, { passive: false });
+
+$("rotate-left").onclick = () => { viewAngle -= 0.45; draw(); };
+$("rotate-right").onclick = () => { viewAngle += 0.45; draw(); };
+$("zoom-in").onclick = () => { zoom = Math.min(2.2, zoom * 1.2); resize(); };
+$("zoom-out").onclick = () => { zoom = Math.max(0.55, zoom / 1.2); resize(); };
 
 $("edit-color").addEventListener("input", e => {
   if (!selected) return;
-  selected.userData.color = e.target.value;
-  selected.traverse(o => {
-    if (o.isMesh && o.userData.main) {
-      o.material = o.material.clone();
-      o.material.color.set(e.target.value);
-      if (o.material.emissive && o.material.emissiveIntensity > 0) o.material.emissive.set(e.target.value);
-    }
-  });
+  selected.color = e.target.value;
+  selected.parts.forEach(p => { if (p.main) p.color = e.target.value; });
+  draw();
 });
-for (const [id, apply] of [
-  ["edit-x", v => selected.position.x = v],
-  ["edit-y", v => selected.position.y = v],
-  ["edit-z", v => selected.position.z = v],
-  ["edit-scale", v => selected.scale.setScalar(v)],
-  ["edit-rotate", v => selected.rotation.y = v],
-]) {
+[["edit-x", v => selected.position[0] = v],
+ ["edit-y", v => selected.position[1] = v],
+ ["edit-z", v => selected.position[2] = v],
+ ["edit-scale", v => selected.scale = v],
+ ["edit-rotate", v => selected.rotationY = v]].forEach(([id, apply]) => {
   $(id).addEventListener("input", e => {
     if (!selected) return;
     apply(parseFloat(e.target.value));
-    refreshSelectionBox();
+    draw();
   });
-}
+});
 $("duplicate").onclick = () => {
   if (!selected) return;
-  const copy = createItem({
-    ...selected.userData,
-    position: [selected.position.x + 1.6, selected.position.y, selected.position.z + 0.6],
-    scale: selected.scale.x, rotationY: selected.rotation.y,
-  });
-  select(copy);
+  select(createItem({
+    kind: selected.kind, color: selected.color, variant: selected.variant,
+    position: [selected.position[0] + 1.6, selected.position[1], selected.position[2] + 0.6],
+    scale: selected.scale, rotationY: selected.rotationY,
+  }));
 };
 $("remove").onclick = () => {
   if (!selected) return;
-  design.remove(selected);
+  items = items.filter(i => i !== selected);
   select(null);
   $("status").textContent = "Deleted. Your design is still yours to keep editing.";
 };
 
-// ---------- Add buttons / environments / examples ----------
+// ---------- Buttons ----------
 const ADDABLE = ["house", "tree", "car", "robot", "rocket", "castle", "flower",
   "lamp", "chair", "table", "cube", "ball", "coneShape", "cylinderShape"];
-for (const kind of ADDABLE) {
+ADDABLE.forEach(kind => {
   const b = document.createElement("button");
   b.textContent = "+ " + NAMES[kind];
-  b.onclick = () => {
-    const item = createItem({
-      kind, color: $("edit-color").value,
-      position: [(Math.random() - 0.5) * 5, 0, (Math.random() - 0.5) * 4],
-      scale: 1, rotationY: 0.35, variant: Math.floor(Math.random() * 4),
-    });
-    select(item);
-  };
+  b.onclick = () => select(createItem({
+    kind, color: $("edit-color").value,
+    position: [(Math.random() - 0.5) * 5, 0, (Math.random() - 0.5) * 4],
+    scale: 1, rotationY: 0.35, variant: Math.floor(Math.random() * 4),
+  }));
   $("add-buttons").appendChild(b);
-}
-for (const [name, label] of [["day", "☀️ Day"], ["sunset", "🌇 Sunset"], ["night", "🌙 Night"],
-                             ["space", "🚀 Space"], ["snow", "❄️ Snow"], ["desert", "🏜 Desert"]]) {
+});
+[["day", "☀️ Day"], ["sunset", "🌇 Sunset"], ["night", "🌙 Night"],
+ ["space", "🚀 Space"], ["snow", "❄️ Snow"], ["desert", "🏜 Desert"]].forEach(([name, label]) => {
   const b = document.createElement("button");
   b.textContent = label;
-  b.onclick = () => setEnvironment(name);
+  b.onclick = () => { currentEnv = name; draw(); };
   $("env-buttons").appendChild(b);
-}
+});
 const EXAMPLES = [
   "a red castle at night with trees", "a rocket in space", "a city at sunset",
   "a robot in a garden", "a lighthouse on an island", "a snowman in winter",
   "a pyramid in the desert", "a windmill with flowers",
 ];
-for (const ex of EXAMPLES) {
+EXAMPLES.forEach(ex => {
   const b = document.createElement("button");
   b.textContent = ex;
   b.onclick = () => { $("prompt").value = ex; buildFromPrompt(ex); };
   $("examples").appendChild(b);
-}
+});
 $("create").onclick = () => buildFromPrompt($("prompt").value);
-$("prompt").addEventListener("keydown", e => { if (e.key === "Enter") buildFromPrompt($("prompt").value); });
+$("prompt").addEventListener("keydown", e => {
+  if (e.key === "Enter") buildFromPrompt($("prompt").value);
+});
 $("surprise").onclick = () => {
   const ex = EXAMPLES[Math.floor(Math.random() * EXAMPLES.length)];
   $("prompt").value = ex;
   buildFromPrompt(ex);
 };
 
-// ---------- Save / load ----------
+// ---------- Save / open ----------
 function download(blob, filename) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
@@ -466,88 +585,50 @@ function download(blob, filename) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
-const fileBase = () => currentTitle.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40) || "imagine3d";
+const fileBase = () =>
+  currentTitle.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40) || "imagine3d";
 
 $("save-png").onclick = () => {
-  select(null);
-  renderer.render(scene, camera);
-  renderer.domElement.toBlob(blob => {
+  const keep = selected;
+  selected = null;
+  draw();
+  canvas.toBlob(blob => {
     download(blob, fileBase() + ".png");
     $("status").textContent = "📷 Picture downloaded.";
+    selected = keep;
+    draw();
   });
-};
-$("save-glb").onclick = async () => {
-  select(null);
-  $("status").textContent = "Preparing your 3D file…";
-  if (!window.THREE.GLTFExporter) {
-    await new Promise((resolve, reject) => {
-      const script = document.createElement("script");
-      script.src = "lib/GLTFExporter.global.js?v=5";
-      script.onload = resolve;
-      script.onerror = reject;
-      document.head.appendChild(script);
-    });
-  }
-  new THREE.GLTFExporter().parse(design,
-    result => {
-      download(new Blob([result], { type: "model/gltf-binary" }), fileBase() + ".glb");
-      $("status").textContent = "🧊 3D file (.glb) downloaded — open it in any 3D viewer or game engine.";
-    },
-    () => { $("status").textContent = "⚠️ Could not export the 3D file. Try the picture download."; },
-    { binary: true });
 };
 $("save-json").onclick = () => {
   const data = {
     app: "imagine3d", version: 1, title: currentTitle, environment: currentEnv,
-    items: design.children.map(g => ({
-      kind: g.userData.kind, color: g.userData.color, variant: g.userData.variant || 0,
-      position: [g.position.x, g.position.y, g.position.z],
-      scale: g.scale.x, rotationY: g.rotation.y,
+    items: items.map(i => ({
+      kind: i.kind, color: i.color, variant: i.variant,
+      position: i.position, scale: i.scale, rotationY: i.rotationY,
     })),
   };
   download(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }),
     fileBase() + ".imagine3d.json");
   $("status").textContent = "Design file saved — open it here anytime to keep editing.";
 };
-$("load-json").addEventListener("change", async e => {
+$("load-json").addEventListener("change", e => {
   const file = e.target.files[0];
   if (!file) return;
-  try {
-    const data = JSON.parse(await file.text());
-    if (data.app !== "imagine3d" || !Array.isArray(data.items)) throw new Error("not a design file");
-    clearDesign();
-    setEnvironment(data.environment || "day");
+  file.text().then(text => {
+    const data = JSON.parse(text);
+    if (data.app !== "imagine3d" || !Array.isArray(data.items)) throw new Error("bad file");
+    items = [];
+    selected = null;
+    currentEnv = data.environment || "day";
     currentTitle = data.title || "My imagination";
     data.items.slice(0, 200).forEach(createItem);
-    $("status").textContent = `Opened: ${currentTitle}. Keep editing!`;
-  } catch {
+    select(null);
+    $("status").textContent = "Opened: " + currentTitle + ". Keep editing!";
+  }).catch(() => {
     $("status").textContent = "⚠️ That file isn't an Imagine3D design file.";
-  }
+  });
   e.target.value = "";
 });
 
-// ---------- Render loop / resize ----------
-function resize() {
-  const w = stage.clientWidth, h = stage.clientHeight;
-  renderer.setSize(w, h);
-  camera.aspect = w / h;
-  camera.updateProjectionMatrix();
-}
-new ResizeObserver(resize).observe(stage);
-resize();
-
-const clock = new THREE.Clock();
-function animate() {
-  requestAnimationFrame(animate);
-  const t = clock.getElapsedTime();
-  for (const s of spinners) s.rotation.z = t * 0.7;
-  controls.update();
-  renderer.render(scene, camera);
-  if (!document.body.dataset.ready) {
-    document.body.dataset.ready = "1";
-    const loading = document.getElementById("stage-loading");
-    if (loading) loading.remove();
-  }
-}
 buildFromPrompt($("prompt").value);
-animate();
+resize();
