@@ -1,5 +1,5 @@
-import * as THREE from "./lib/three.module.min.js";
-import { OrbitControls } from "./lib/OrbitControls.js";
+"use strict";
+/* global THREE */
 
 const { planScene, ENVIRONMENTS } = window.Imagine3DGenerator;
 const $ = id => document.getElementById(id);
@@ -482,7 +482,7 @@ $("save-glb").onclick = async () => {
   if (!window.THREE.GLTFExporter) {
     await new Promise((resolve, reject) => {
       const script = document.createElement("script");
-      script.src = "lib/GLTFExporter.global.js?v=4";
+      script.src = "lib/GLTFExporter.global.js?v=5";
       script.onload = resolve;
       script.onerror = reject;
       document.head.appendChild(script);

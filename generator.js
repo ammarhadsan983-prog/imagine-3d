@@ -1,3 +1,4 @@
+(function () {
 "use strict";
 /*
  * Imagine3D prompt planner.
@@ -148,3 +149,4 @@ if (typeof module !== "undefined") {
 if (typeof window !== "undefined") {
   window.Imagine3DGenerator = { planScene, ENVIRONMENTS };
 }
+})();
