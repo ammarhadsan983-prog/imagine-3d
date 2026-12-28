@@ -72,5 +72,4 @@ node test.js   # prompt-planner tests
 Made by [Ammar Hassan](https://github.com/ammarhadsan983-prog). If it helped
 you create something, a ⭐ star helps other people find it.
 
-Also check out [QuickTools](https://ammarhadsan983-prog.github.io/quicktools/)
-and [Local Video Downloader](https://github.com/ammarhadsan983-prog/local-video-downloader).
+Also check out [QuickTools](https://ammarhadsan983-prog.github.io/quicktools/).
