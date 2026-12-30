@@ -23,10 +23,17 @@ const DEFAULT_COLORS = {
   boat: "#3a5f8a", plane: "#e8eaed", lighthouse: "#a63a3a",
   windmill: "#e2d5ba", pyramid: "#c9ad72", tower: "#9aa0ab",
   flower: "#b06a8a", snowman: "#f8fafc", island: "#dcc491", abstract: "#6b5a8a",
+  gear: "#b8bfc9", motor: "#3f6d8e", circuit: "#1e6b3a", solarPanel: "#1d3a6e",
+  turbine: "#e8eaed", robotArm: "#d97c2b",
 };
 
 // keyword -> kind. Longer/more specific words first.
 const KEYWORDS = [
+  ["robot arm", "robotArm"], ["circuit board", "circuit"], ["solar panel", "solarPanel"],
+  ["wind turbine", "turbine"], ["electric motor", "motor"], ["gearbox", "gear"],
+  ["gear system", "gear"], ["pcb", "circuit"], ["circuit", "circuit"],
+  ["solar", "solarPanel"], ["turbine", "turbine"], ["propeller", "turbine"],
+  ["motor", "motor"], ["gear", "gear"],
   ["lighthouse", "lighthouse"], ["windmill", "windmill"], ["snowman", "snowman"],
   ["spaceship", "rocket"], ["rocket", "rocket"], ["castle", "castle"],
   ["pyramid", "pyramid"], ["mountain", "mountain"], ["building", "building"],
@@ -84,7 +91,10 @@ function countFor(text, kind) {
   if (kind === "tree" && /\bforest\b/.test(text)) return 7;
   if (kind === "building" && /\bcity\b/.test(text)) return 6;
   if (kind === "flower" && /\bgarden\b/.test(text)) return 8;
-  const m = text.match(/\b(\d{1,2})\s+(?:\w+\s+){0,3}?(trees?|houses?|cars?|buildings?|flowers?|mountains?)\b/);
+  if (kind === "gear" && /\b(gearbox|gear system|meshing)\b/.test(text)) return 3;
+  if (kind === "solarPanel" && /\b(solar farm|panel array|panels)\b/.test(text)) return 4;
+  if (kind === "turbine" && /\b(wind farm|turbines)\b/.test(text)) return 3;
+  const m = text.match(/\b(\d{1,2})\s+(?:\w+\s+){0,3}?(trees?|houses?|cars?|buildings?|flowers?|mountains?|gears?|motors?|turbines?|panels?)\b/);
   if (m) return Math.min(12, Math.max(1, parseInt(m[1], 10)));
   if (/\b(many|lots of|several|multiple)\b/.test(text)) return 5;
   return 1;
@@ -114,6 +124,10 @@ function planScene(prompt) {
       kinds.push(kind);
     }
   }
+
+  // "robot arm" is one machine, not an arm plus a robot.
+  const robotAt = kinds.indexOf("robot");
+  if (kinds.includes("robotArm") && robotAt !== -1) kinds.splice(robotAt, 1);
 
   const items = [];
   if (kinds.length === 0) {

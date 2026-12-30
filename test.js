@@ -35,4 +35,19 @@ plan = planScene("");
 assert.ok(plan.items.length > 0);
 assert.strictEqual(plan.title, "My imagination");
 
+// Mechanical & electrical design prompts.
+for (const [prompt, kind] of [
+  ["a gear system", "gear"], ["an electric motor", "motor"],
+  ["a wind turbine at sunset", "turbine"], ["a robot arm", "robotArm"],
+  ["a circuit board", "circuit"], ["a solar panel", "solarPanel"],
+  ["a pcb", "circuit"], ["a gearbox", "gear"],
+]) {
+  plan = planScene(prompt);
+  assert.ok(plan.items.some(i => i.kind === kind), prompt + " -> " + kind);
+}
+assert.ok(!planScene("a robot arm").items.some(i => i.kind === "robot"));
+assert.strictEqual(planScene("solar panels").items.filter(i => i.kind === "solarPanel").length, 4);
+assert.strictEqual(planScene("a gear system").items.filter(i => i.kind === "gear").length, 3);
+assert.strictEqual(planScene("a wind turbine at sunset").environment, "sunset");
+
 console.log("All tests passed ✓");

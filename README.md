@@ -7,6 +7,12 @@ Free, open source, no account, no install — it runs in your browser.
 
 Type what you imagine, for example:
 
+- *a gear system*
+- *an electric motor*
+- *a wind turbine at sunset*
+- *a robot arm*
+- *a circuit board*
+- *solar panels*
 - *a red castle at night with trees*
 - *a rocket in space*
 - *a cosy house with trees at sunset*
@@ -20,6 +26,10 @@ Then it's yours to edit.
 
 ## What you can do
 
+- ⚙️ **Design mechanical & electrical ideas** — meshing gear systems that
+  turn, finned electric motors with copper windings, circuit boards with
+  chips, capacitors and glowing LEDs, solar panels, spinning wind turbines
+  and robot arms, in brushed metal, copper and PCB green.
 - ✨ **Create from words** — houses, castles, cars, rockets, robots, trees,
   mountains, cities, bridges, boats, planes, lighthouses, windmills,
   pyramids, flowers, snowmen, islands and more. Mention a colour, a size
@@ -28,7 +38,8 @@ Then it's yours to edit.
   still edit.
 - ✏️ **Edit everything** — tap any object to move it, resize it, turn it,
   change its colour, duplicate it or delete it.
-- ➕ **Add more** — houses, trees, cars, robots, shapes and more, one tap each.
+- ➕ **Add more** — gear systems, motors, circuit boards, solar panels,
+  turbines, robot arms, houses, trees, cars, robots, shapes and more, one tap each.
 - 🌅 **Change the scene** — day, sunset, night, space, snow or desert.
 - 💾 **Save your design** — download a picture (PNG), a real 3D file (.glb)
   for 3D viewers and game engines, or a design file you can reopen here and

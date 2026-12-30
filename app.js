@@ -163,6 +163,39 @@ function makeTexture(name) {
       x.fillStyle = "rgba(120,112,100,0.10)";
       x.beginPath(); x.ellipse(rand() * 256, rand() * 256, 18 + rand() * 42, 10 + rand() * 24, rand(), 0, Math.PI * 2); x.fill();
     }
+  } else if (name === "pcb") {
+    x.fillStyle = "#14532d"; x.fillRect(0, 0, 256, 256);
+    x.strokeStyle = "rgba(74,222,128,0.75)"; x.lineWidth = 3;
+    for (let i = 0; i < 46; i++) {
+      let px = rand() * 256, py = rand() * 256;
+      x.beginPath(); x.moveTo(px, py);
+      for (let j = 0; j < 3; j++) {
+        if (rand() > 0.5) px += (rand() - 0.5) * 150; else py += (rand() - 0.5) * 150;
+        x.lineTo(px, py);
+      }
+      x.stroke();
+      x.fillStyle = "#d4af37"; x.beginPath(); x.arc(px, py, 4, 0, Math.PI * 2); x.fill();
+    }
+    x.fillStyle = "rgba(255,255,255,0.85)";
+    for (let i = 0; i < 22; i++) x.fillRect(rand() * 240, rand() * 250, 12 + rand() * 22, 3);
+  } else if (name === "solar") {
+    x.fillStyle = "#12294d"; x.fillRect(0, 0, 256, 256);
+    for (let r = 0; r < 6; r++) for (let c = 0; c < 4; c++) {
+      const gx = c * 64 + 3, gy = r * 43 + 3;
+      const grad = x.createLinearGradient(gx, gy, gx + 58, gy + 37);
+      grad.addColorStop(0, "#2b5ea7"); grad.addColorStop(0.5, "#173a6e"); grad.addColorStop(1, "#0e2650");
+      x.fillStyle = grad; x.fillRect(gx, gy, 58, 37);
+      x.strokeStyle = "rgba(190,215,245,0.8)"; x.lineWidth = 1;
+      for (let i = 1; i < 4; i++) { x.beginPath(); x.moveTo(gx + i * 14.5, gy); x.lineTo(gx + i * 14.5, gy + 37); x.stroke(); }
+    }
+  } else if (name === "brushed") {
+    x.fillStyle = "#cfd4da"; x.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 900; i++) {
+      x.strokeStyle = "rgba(110,118,128," + (0.08 + rand() * 0.25) + ")";
+      x.lineWidth = 1;
+      const by = rand() * 256;
+      x.beginPath(); x.moveTo(0, by); x.lineTo(256, by + (rand() - 0.5) * 4); x.stroke();
+    }
   } else if (name === "concrete" || name === "metal") {
     x.fillStyle = "#dcdcdc"; x.fillRect(0, 0, 256, 256);
     for (let i = 0; i < 1800; i++) { x.fillStyle = gray(180, 240); x.fillRect(rand() * 256, rand() * 256, 2, 2); }
@@ -191,6 +224,9 @@ function textureFor(color, o) {
     case "mountain": return c === "#ffffff" ? "snow" : "stone";
     case "building": return "concrete";
     case "car": case "rocket": case "robot": case "plane": case "lamp": return "metal";
+    case "gear": case "motor": case "turbine": case "robotArm": return "brushed";
+    case "circuit": return "pcb";
+    case "solarPanel": return "solar";
     case "bridge": case "boat": case "chair": case "table": case "windmill": return "wood";
     case "lighthouse": return "plaster";
     case "pyramid": return "stone";
@@ -309,6 +345,33 @@ function cone(g, r, h, color, x, y, z, o) {
   const opts = Object.assign({}, o, { material: Object.assign({ flat: seg <= 8 }, o.material) });
   return part(g, geometryFor("k" + [r, h, seg].join(","),
               () => new THREE.ConeGeometry(r, h, seg)), color, x, y, z, opts);
+}
+
+// One toothed gear (disc + teeth + hub + lightening holes), facing +z.
+function makeGear(parent, r, teeth, color, x, y, z, speed) {
+  const steel = { material: { metalness: 0.85, roughness: 0.32 } };
+  const gear = new THREE.Group();
+  gear.position.set(x, y, z);
+  cyl(gear, r, r, 0.34, color, 0, 0, 0, Object.assign({ main: true, rotation: [Math.PI / 2, 0, 0] }, steel));
+  for (let i = 0; i < teeth; i++) {
+    const a = i * Math.PI * 2 / teeth;
+    box(gear, r * 0.24, r * 0.3, 0.34, color,
+        Math.cos(a) * r * 1.08, Math.sin(a) * r * 1.08, 0,
+        Object.assign({ main: true, rotation: [0, 0, a - Math.PI / 2] }, steel));
+  }
+  cyl(gear, r * 0.3, r * 0.3, 0.5, "#6b7280", 0, 0, 0,
+      { rotation: [Math.PI / 2, 0, 0], material: { metalness: 0.9, roughness: 0.25 } });
+  cyl(gear, r * 0.13, r * 0.13, 0.62, "#333a45", 0, 0, 0,
+      { rotation: [Math.PI / 2, 0, 0], material: { metalness: 0.9, roughness: 0.3 } });
+  for (let i = 0; i < 5; i++) {
+    const a = i * Math.PI * 2 / 5 + 0.4;
+    cyl(gear, r * 0.16, r * 0.16, 0.4, "#2b2f36",
+        Math.cos(a) * r * 0.62, Math.sin(a) * r * 0.62, 0,
+        { rotation: [Math.PI / 2, 0, 0], material: { metalness: 0.6, roughness: 0.5 } });
+  }
+  gear.userData.speed = speed;
+  parent.add(gear);
+  return gear;
 }
 
 const BUILDERS = {
@@ -503,6 +566,151 @@ const BUILDERS = {
     box(g, 0.9, 0.7, 0.8, "#f2c894", 0.9, 0.85, -0.7);
     cone(g, 0.85, 0.6, "#b5523c", 0.9, 1.5, -0.7, { segments: 4, rotation: [0, Math.PI / 4, 0] });
   },
+  gear(g, c) {
+    // Meshing gear pair on a steel stand — the big gear drives the small one.
+    box(g, 3.4, 0.28, 1.5, "#3a4150", 0, 0.14, 0, { material: { metalness: 0.7, roughness: 0.45 } });
+    box(g, 0.22, 1.7, 0.22, "#565f6e", -0.75, 1.05, -0.42, { material: { metalness: 0.8, roughness: 0.4 } });
+    box(g, 0.22, 2.35, 0.22, "#565f6e", 1.05, 1.35, -0.42, { material: { metalness: 0.8, roughness: 0.4 } });
+    const big = makeGear(g, 1.05, 14, c, -0.75, 1.95, 0, 0.55);
+    const small = makeGear(g, 0.62, 10, "#c9973f", 1.05, 2.62, 0, -0.95);
+    g.userData.spin = big;
+    g.userData.spin2 = small;
+  },
+  motor(g, c) {
+    const steel = { material: { metalness: 0.85, roughness: 0.32 } };
+    const dark = { material: { metalness: 0.6, roughness: 0.5 } };
+    box(g, 3.1, 0.24, 1.7, "#3a4150", 0, 0.12, 0, dark);
+    box(g, 0.5, 0.55, 1.2, "#2f3642", -0.85, 0.5, 0, dark);
+    box(g, 0.5, 0.55, 1.2, "#2f3642", 0.75, 0.5, 0, dark);
+    // Finned stator body lying on its side.
+    cyl(g, 0.88, 0.88, 2.1, c, -0.1, 1.55, 0,
+        Object.assign({ main: true, rotation: [0, 0, Math.PI / 2] }, steel));
+    for (let i = 0; i < 7; i++)
+      part(g, new THREE.TorusGeometry(0.9, 0.055, 8, 32), c, -1.0 + i * 0.3, 1.55, 0,
+           Object.assign({ main: true, rotation: [0, Math.PI / 2, 0] }, steel));
+    cyl(g, 0.72, 0.88, 0.42, "#2f3642", -1.35, 1.55, 0,
+        Object.assign({ rotation: [0, 0, Math.PI / 2] }, dark));
+    cyl(g, 0.88, 0.72, 0.42, "#2f3642", 1.15, 1.55, 0,
+        Object.assign({ rotation: [0, 0, Math.PI / 2] }, dark));
+    // Copper windings peeking at the front bell, then the shaft.
+    part(g, new THREE.TorusGeometry(0.5, 0.16, 10, 28), "#b87333", 1.38, 1.55, 0,
+         { rotation: [0, Math.PI / 2, 0], material: { metalness: 0.9, roughness: 0.28 } });
+    cyl(g, 0.13, 0.13, 0.85, "#d7dee8", 1.8, 1.55, 0,
+        { rotation: [0, 0, Math.PI / 2], material: { metalness: 0.95, roughness: 0.18 } });
+    box(g, 0.85, 0.5, 0.75, "#22262d", -0.25, 2.62, 0, dark);       // terminal box
+    cyl(g, 0.09, 0.09, 0.3, "#11141a", 0.25, 2.95, 0, dark);        // cable gland
+    box(g, 0.7, 0.42, 0.04, "#d8dde3", -0.1, 1.55, 0.9, steel);     // rating plate
+  },
+  circuit(g, c) {
+    const plastic = { material: { roughness: 0.55, metalness: 0.1 } };
+    box(g, 3.3, 0.16, 2.3, c, 0, 0.55, 0,
+        { main: true, rotation: [-0.32, 0, 0], material: { roughness: 0.45, repeat: 1 } });
+    const top = new THREE.Group();
+    top.position.set(0, 0.63, 0); top.rotation.x = -0.32;
+    g.add(top);
+    box(top, 1.15, 0.2, 0.8, "#15181f", -0.75, 0.12, -0.35, plastic);   // main chip
+    box(top, 0.8, 0.16, 0.55, "#1d2129", 0.75, 0.1, 0.45, plastic);
+    box(top, 0.55, 0.14, 0.4, "#15181f", 0.95, 0.09, -0.6, plastic);
+    for (let i = 0; i < 8; i++) {                                        // chip pins
+      box(top, 0.09, 0.05, 0.16, "#d8dde3", -1.28, 0.05, -0.68 + i * 0.1,
+          { material: { metalness: 0.95, roughness: 0.2 } });
+      box(top, 0.09, 0.05, 0.16, "#d8dde3", -0.22, 0.05, -0.68 + i * 0.1,
+          { material: { metalness: 0.95, roughness: 0.2 } });
+    }
+    for (const [x, z, col] of [[-1.25, 0.65, "#2456a6"], [-0.85, 0.7, "#15181f"],
+                               [0.15, -0.75, "#2456a6"], [1.35, 0.15, "#15181f"]]) {
+      cyl(top, 0.17, 0.17, 0.52, col, x, 0.3, z, plastic);               // capacitors
+      cyl(top, 0.17, 0.17, 0.05, "#d8dde3", x, 0.58, z,
+          { material: { metalness: 0.9, roughness: 0.25 } });
+    }
+    for (let i = 0; i < 5; i++)                                          // resistors
+      cyl(top, 0.07, 0.07, 0.42, "#c9a86a", -0.35 + i * 0.3, 0.12, 0.85,
+          { rotation: [0, 0, Math.PI / 2], material: { roughness: 0.5 } });
+    sphere(top, 0.11, "#22c55e", 1.4, 0.16, -0.9,
+           { material: { emissive: "#22c55e", emissiveIntensity: 1.4 } }); // power LED
+    sphere(top, 0.11, "#e63946", 1.05, 0.16, -0.9,
+           { material: { emissive: "#e63946", emissiveIntensity: 1.1 } });
+    part(top, new THREE.TorusGeometry(0.3, 0.13, 10, 24), "#b87333", -1.3, 0.18, -0.75,
+         { rotation: [Math.PI / 2, 0, 0], material: { metalness: 0.9, roughness: 0.3 } }); // inductor
+    box(g, 3.5, 0.18, 2.5, "#262b34", 0, 0.09, 0, plastic);              // bench mat
+  },
+  solarPanel(g, c) {
+    const frame = { material: { metalness: 0.85, roughness: 0.3 } };
+    const panel = new THREE.Group();
+    panel.position.set(0, 1.75, 0); panel.rotation.x = -0.5;
+    g.add(panel);
+    box(panel, 3.3, 2.2, 0.1, c, 0, 0, 0,
+        { main: true, material: { roughness: 0.22, metalness: 0.35, repeat: 1 } });
+    box(panel, 3.44, 0.1, 0.14, "#c8ced6", 0, 1.13, 0, frame);
+    box(panel, 3.44, 0.1, 0.14, "#c8ced6", 0, -1.13, 0, frame);
+    box(panel, 0.1, 2.3, 0.14, "#c8ced6", -1.69, 0, 0, frame);
+    box(panel, 0.1, 2.3, 0.14, "#c8ced6", 1.69, 0, 0, frame);
+    box(panel, 0.7, 0.5, 0.18, "#22262d", 0.6, -0.5, -0.14,
+        { material: { roughness: 0.55 } });                              // junction box
+    for (const x of [-1.25, 1.25]) {
+      cyl(g, 0.09, 0.09, 1.7, "#8a919e", x, 0.85, 0.55,
+          Object.assign({ rotation: [0.35, 0, 0] }, frame));
+      cyl(g, 0.09, 0.09, 1.05, "#8a919e", x, 0.52, -0.75,
+          Object.assign({ rotation: [-0.3, 0, 0] }, frame));
+      box(g, 0.55, 0.14, 0.55, "#565f6e", x, 0.07, 0.85, frame);
+      box(g, 0.55, 0.14, 0.55, "#565f6e", x, 0.07, -0.95, frame);
+    }
+    box(g, 2.7, 0.1, 0.1, "#8a919e", 0, 0.55, 0.72, frame);
+  },
+  turbine(g, c) {
+    const steel = { material: { metalness: 0.55, roughness: 0.35 } };
+    cyl(g, 0.85, 1.05, 0.35, "#9aa3b2", 0, 0.18, 0,
+        { material: { texture: "concrete", roughness: 0.9 } });
+    cyl(g, 0.22, 0.42, 4.3, c, 0, 2.45, 0, Object.assign({ main: true }, steel));
+    box(g, 0.55, 0.9, 0.08, "#565f6e", 0, 0.85, 0.4, steel);            // access door
+    const nacelle = cyl(g, 0.42, 0.42, 1.5, c, 0, 4.75, -0.35,
+        Object.assign({ main: true, rotation: [Math.PI / 2, 0, 0] }, steel));
+    nacelle.scale.set(1, 1, 1);
+    const rotor = new THREE.Group();
+    rotor.position.set(0, 4.75, 0.55);
+    for (let i = 0; i < 3; i++) {
+      const holder = new THREE.Group();
+      holder.rotation.z = i * Math.PI * 2 / 3 + 0.5;
+      box(holder, 0.3, 1.9, 0.07, "#f2f5f8", 0.12, 1.15, 0,
+          Object.assign({ rotation: [0, 0.28, -0.1] }, steel));
+      cone(holder, 0.15, 0.55, "#f2f5f8", 0.22, 2.3, 0,
+           Object.assign({ rotation: [0, 0, -0.1], scale: [1, 1, 0.35] }, steel));
+      rotor.add(holder);
+    }
+    sphere(rotor, 0.34, "#d8dde3", 0, 0, 0.12, Object.assign({ scale: [1, 1, 1.4] }, steel));
+    rotor.userData.speed = 1.15;
+    g.add(rotor);
+    g.userData.spin = rotor;
+  },
+  robotArm(g, c) {
+    const steel = { material: { metalness: 0.8, roughness: 0.32 } };
+    const dark = { material: { metalness: 0.65, roughness: 0.42 } };
+    cyl(g, 1.05, 1.2, 0.32, "#2f3642", 0, 0.16, 0, dark);
+    cyl(g, 0.72, 0.85, 0.75, c, 0, 0.68, 0, Object.assign({ main: true }, steel));
+    sphere(g, 0.52, "#2f3642", 0, 1.28, 0, dark);                        // shoulder joint
+    const upper = box(g, 0.52, 1.9, 0.62, c, 0.42, 2.15, 0,
+        Object.assign({ main: true, rotation: [0, 0, -0.42] }, steel));
+    upper.userData.main = true;
+    sphere(g, 0.44, "#2f3642", 0.82, 3.0, 0, dark);                      // elbow joint
+    cyl(g, 0.3, 0.3, 0.78, "#b87333", 0.82, 3.0, 0,
+        { rotation: [Math.PI / 2, 0, 0], material: { metalness: 0.9, roughness: 0.3 } });
+    box(g, 1.65, 0.42, 0.5, c, 1.55, 3.32, 0,
+        Object.assign({ main: true, rotation: [0, 0, 0.32] }, steel));  // forearm
+    sphere(g, 0.34, "#2f3642", 2.28, 3.58, 0, dark);                     // wrist
+    cyl(g, 0.16, 0.2, 0.5, "#565f6e", 2.55, 3.72, 0,
+        Object.assign({ rotation: [0, 0, -1.1] }, steel));
+    for (const dz of [-0.24, 0.24]) {                                    // gripper fingers
+      box(g, 0.62, 0.13, 0.16, "#22262d", 2.95, 3.85, dz,
+          Object.assign({ rotation: [0, dz > 0 ? -0.18 : 0.18, 0.25] }, dark));
+      box(g, 0.13, 0.42, 0.16, "#22262d", 3.22, 3.68, dz * 0.72, dark);
+    }
+    box(g, 0.9, 0.65, 0.7, "#22262d", -1.35, 0.45, 0.55, dark);          // control box
+    sphere(g, 0.09, "#22c55e", -1.35, 0.72, 0.93,
+           { material: { emissive: "#22c55e", emissiveIntensity: 1.3 } });
+    box(g, 0.55, 0.32, 0.04, "#0e2a3a", -1.35, 0.42, 0.92,
+        { material: { emissive: "#155e75", emissiveIntensity: 0.8 } });
+  },
+
   abstract(g, c, v) {
     if (v === 0) sphere(g, 0.85, c, 0, 1.15, 0, { main: true });
     else if (v === 1) box(g, 1.25, 1.25, 1.25, c, 0, 1.05, 0, { main: true, rotation: [0.4, 0.6, 0.2] });
@@ -527,6 +735,8 @@ const NAMES = {
   lighthouse: "Lighthouse", windmill: "Windmill", pyramid: "Pyramid", tower: "Tower",
   flower: "Flower", snowman: "Snowman", island: "Island", abstract: "Sculpture",
   cube: "Cube", ball: "Ball", coneShape: "Cone", cylinderShape: "Cylinder",
+  gear: "Gear system", motor: "Electric motor", circuit: "Circuit board",
+  solarPanel: "Solar panel", turbine: "Wind turbine", robotArm: "Robot arm",
 };
 
 // Extra finishing details so models look crafted, not just stacked shapes.
@@ -606,6 +816,7 @@ function createItem(data, index) {
   itemsGroup.add(g);
   items.push(g);
   if (g.userData.spin) spinners.push(g.userData.spin);
+  if (g.userData.spin2) spinners.push(g.userData.spin2);
   if (data.kind === "rocket") {
     g.traverse(m => {
       if (m.material && m.material.emissive && m.material.emissive.getHexString() === "f97316") flames.push(m);
@@ -987,13 +1198,18 @@ $("remove").onclick = () => {
 };
 
 // ---------- Buttons ----------
-const ADDABLE = ["house", "tree", "car", "robot", "rocket", "castle", "flower",
+const DEFAULT_ADD_COLORS = {
+  gear: "#b8bfc9", motor: "#3f6d8e", circuit: "#1e6b3a",
+  solarPanel: "#1d3a6e", turbine: "#e8eaed", robotArm: "#d97c2b",
+};
+const ADDABLE = ["gear", "motor", "circuit", "solarPanel", "turbine", "robotArm",
+  "house", "tree", "car", "robot", "rocket", "castle", "flower",
   "lamp", "chair", "table", "cube", "ball", "coneShape", "cylinderShape"];
 ADDABLE.forEach(kind => {
   const b = document.createElement("button");
   b.textContent = "+ " + NAMES[kind];
   b.onclick = () => select(createItem({
-    kind, color: $("edit-color").value,
+    kind, color: DEFAULT_ADD_COLORS[kind] || $("edit-color").value,
     position: [(Math.random() - 0.5) * 6, 0, (Math.random() - 0.5) * 5],
     scale: 1, rotationY: 0.35, variant: Math.floor(Math.random() * 4),
   }));
@@ -1007,6 +1223,8 @@ ADDABLE.forEach(kind => {
   $("env-buttons").appendChild(b);
 });
 const EXAMPLES = [
+  "a gear system", "an electric motor", "a wind turbine at sunset",
+  "a robot arm", "a circuit board", "solar panels",
   "a red castle at night with trees", "a rocket in space", "a city at sunset",
   "a robot in a garden", "a lighthouse on an island", "a snowman in winter",
   "a pyramid in the desert", "a windmill with flowers",
@@ -1127,7 +1345,7 @@ function animate() {
     const t = Math.min(1, Math.max(0, (now - item.userData.born) / 480));
     item.scale.setScalar(Math.max(0.001, item.userData.targetScale * easeOutBack(t)));
   }
-  for (const s of spinners) s.rotation.z += dt * 0.9;
+  for (const s of spinners) s.rotation.z += dt * (s.userData.speed || 0.9);
   for (const f of flames) f.scale.set(1, 0.9 + Math.sin(now * 0.03) * 0.18, 1);
   for (const cloud of clouds) {
     cloud.position.x += cloud.userData.speed * dt;
